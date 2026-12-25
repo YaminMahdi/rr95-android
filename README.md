@@ -42,6 +42,7 @@ and more ways to customize your rider and your races.
 #### Playing
 
 - **Controls:** Xbox and PlayStation controllers work out of the box with the Anniversary layout, vibration and matching on-screen button prompts. Use the taunt button to rile up a nearby rival.
+- **Touch:** on-screen steering stick, buttons or tilt control, with adjustable size, opacity, layout, auto-gas and vibration on Android.
 - **Saves:** preview each Big Game career's rider, bike, level and cash when you save or load.
 - **Gameplay:** choose colors for your biker and bike, then ride solo without a cop in sight or start behind 250 rivals itching for a fight. Beat them all to earn the *Crowd Control* achievement.
 
@@ -75,30 +76,55 @@ If rr95 cannot find Road Rash, use `--data-dir "/path/to/Road Rash"` in Steam's 
 
 ### Android
 
-rr95 needs Android 7.0 or newer and a 64-bit ARM or x86 device. The app does not include the game.
+rr95 runs on Android 7.0 (API 24) or newer on 64-bit devices: `arm64-v8a` for phones and tablets, and `x86_64` for emulators, ChromeOS and Intel tablets. It needs OpenGL ES 2.0, and the app ID is `com.mlab.road.rash`. The APK does not include Road Rash; you need your own copy of either supported PC release.
 
-1. Copy the rr95 APK to your device, open it and allow the install if Android asks. If you have the source, [build the APK](docs/BUILDING_ANDROID.md).
-2. Open rr95 and add your game files in one of these ways:
-   - **Choose folder** - Pick your Road Rash folder, the one that contains `DATA`, `IMAGES`, `AUDIO` and `TEXT`.
-   - **Choose ZIP or CD image** - Pick a ZIP of that folder, or an `.iso` or `.bin` image of the 1996 CD.
-   - **USB** - Connect the device to a computer and turn on file transfer (MTP). Copy everything in your Road Rash folder to the folder shown in the app, `Android/data/com.mlab.road.rash/files/RoadRash`. Recent Android versions refuse `adb push` into this folder, so use MTP or the buttons above.
-3. Tap **Play**. From then on, rr95 starts the game right away.
+#### Install
 
-The two buttons copy the files into the app. Keep a backup of your originals. After a USB copy, rr95 plays from that folder, so keep it. To change the files later, hold the rr95 icon and tap **Game files** (Android 7.1 or newer). The buttons also accept a folder or ZIP that contains an `rr95data` folder with optional media. Uninstalling rr95 deletes the game files, settings and saves from the device.
+1. Build the release APK as described in [Build rr95 for Android](docs/BUILDING_ANDROID.md). The APK is written to `android/app/build/outputs/apk/release/app-release.apk`. The guide also covers debug builds, building only `arm64-v8a`, and signing with your own key.
+2. Copy the APK to your device and open it. Allow your file manager or browser to install unknown apps if Android asks. With USB debugging on, you can install it from a computer with `adb install -r android/app/build/outputs/apk/release/app-release.apk`.
+3. Open **RR95** and add your game files as described below, then tap **Play**. From then on, opening RR95 starts the game right away.
+4. To return to the file screen, touch and hold the RR95 icon and choose **Game files** (Android 7.1 or newer).
 
-Change settings in the game's menus. On Android, `rr95.ini` is in the app's private storage, where you cannot edit it.
+Release builds are signed with your computer's debug key unless you set up your own key. Keep that key, or use your own, to install updates over an older build. Earlier test builds used the app ID `io.github.yaminmahdi.rr95`; the renamed app installs separately and cannot see files, settings or saves from that build.
+
+#### Add your game files
+
+Open RR95 and use one of these methods:
+
+- **Choose folder** - Select your Road Rash folder, the one that contains `DATA`, `IMAGES`, `AUDIO` and `TEXT`. It may be inside another folder, such as `Downloads` or an extracted archive. File and folder names are not case-sensitive.
+- **Choose ZIP or CD image** - Select a ZIP of that folder, or an `.iso` or `.bin` image of the 1996 CD. A `.bin` image must be a raw 2352-byte-per-sector image, not a `.cue` sheet.
+- **USB** - Connect the device to a computer and turn on file transfer (MTP). Copy the `DATA`, `IMAGES`, `AUDIO` and `TEXT` folders to `Android/data/com.mlab.road.rash/files/RoadRash` on the device. The app shows the same path. Recent Android versions refuse `adb push` into this folder, so use MTP or the buttons above. rr95 plays directly from this folder, so keep it.
+
+Both buttons copy the files into the app's private storage, check the copy and leave your originals untouched. Keep a backup of your originals. You can cancel an import; a partial copy is discarded and your previous import stays in place. rr95 needs the following files and folders before it will start:
+
+| Folder | Required to start |
+|---|---|
+| `DATA/` | `GLOBAL.RSC`, `FAMILIES.RSC`, `BIKESPEC.RSC`, `PALETTE.RAW`, plus the rest of the original `DATA` files |
+| `IMAGES/` | `SPLASH.RRI`, `MAIN.RRI`, `MATTE.BOB`, plus the rest of `IMAGES` |
+| `AUDIO/` | `MUSIC/` and `EFFECTS/`, with their files |
+| `TEXT/` | `ENU.DLL`, `BADLOC.DLL`, `FUTB.DLL`, `FUTD.DLL`, `FUTR.DLL`, plus the rest of `TEXT` |
+
+Those are only the files rr95 checks before starting, so copy the complete original folders to keep every track, bike, sound and text. The import buttons also accept a folder or ZIP containing an `rr95data` folder with optional media, such as upscaled menu art or high-quality music and sound effects. If you import only extras, rr95 adds them and still asks for the game. Import extras again whenever you want to add more.
+
+#### Storage, settings and updates
+
+- rr95 keeps imported game files in private app storage. Once an import finishes, you can remove the original folder, ZIP or image from your device. To replace imported files later, choose **Game files** and import the new copy; the current copy stays until the new one is complete.
+- The optional USB folder stays at `Android/data/com.mlab.road.rash/files/RoadRash`. Android deletes it when you uninstall rr95.
+- Settings, saves and optional media live in private app storage. `rr95.ini` holds the settings; change them in the game's menus, because you cannot edit the file from a file manager. Uninstalling rr95 deletes its game files, settings and saves.
+- The app's only permissions are vibration and network access (for LAN races). It needs no storage permission because it uses Android's file picker and its own folders.
+- Each game start writes `rr95.log` next to the `RoadRash` folder, at `Android/data/com.mlab.road.rash/files/rr95.log`. It replaces the previous log. Include it when reporting a problem.
 
 #### Touch controls
 
-- **Steering:** put your thumb on the left side of the screen and a stick appears under it. Push it to the outer ring to lean. If you fall off, the stick walks you back to your bike.
+- **Steering:** with the default stick, put your thumb on the left side of the screen and a stick appears under it. Push it to the outer ring to lean. If you fall off, the stick walks you back to your bike. Two on-screen arrows and tilt steering are also available.
 - **Buttons:** gas, brake, punch, kick, backhand, nitro and taunt are on the right. You can slide from gas to an attack and keep the throttle open. **Get Off** appears when you stop. Pause is in the top corner.
 - **Options:** pause a race and tap **Controls**, or tap the round button at the top right of a menu. Choose the stick, two buttons or tilt for steering, and set the steering sensitivity. You can also turn on automatic gas or the left-handed layout, change the size and opacity, turn off vibration, and drag each button to a new place with **Move Buttons**.
 
-Controllers and keyboards still work. The touch controls hide when you use one and return when you touch the screen.
+Controllers and keyboards still work. By default, the touch controls hide while you use one and come back when you touch the screen.
 
-#### Screen and videos
+#### Display and video
 
-Races widen the view to fill phone screens up to 21:9. For smoother racing on a slower device, choose 480p in the display settings. Menus keep the original 4:3 art between blurred sides, unless you add the optional widescreen menu art.
+Races run at up to 120 FPS, fill the screen edge to edge on phone shapes up to 21:9, and draw around display cutouts while the system bars stay hidden. rr95 asks Android for the display mode closest to 120 Hz at the current resolution. For smoother racing on a slower device, choose 480p in the display settings. Menus keep the original 4:3 art between blurred sides unless you add the optional widescreen menu art.
 
 Android cannot play the MP4 videos from the 30th Anniversary Edition or the restored showroom videos. It plays the original AVI videos if your copy has them.
 
