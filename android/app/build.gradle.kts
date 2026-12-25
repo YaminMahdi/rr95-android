@@ -115,8 +115,34 @@ val packPortFiles = tasks.register<PackPortFiles>("packPortFiles") {
     from(repository.resolve("LICENSE"))
 }
 
+/**
+ * Game files put in assets/data for a local build, packed so that the app can copy them on first
+ * start and skip the file screen. Without that folder the archive is empty and the app asks for files.
+ */
+abstract class PackBundledGame : Zip() {
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+}
+
+val bundledGame = repository.resolve("assets/data")
+val bundlesGame = listOf("AUDIO", "DATA", "IMAGES", "TEXT").all { File(bundledGame, it).isDirectory }
+
+val packBundledGame = tasks.register<PackBundledGame>("packBundledGame") {
+    assets.set(layout.buildDirectory.dir("generated/gameFiles"))
+    destinationDirectory.set(assets)
+    archiveFileName.set("roadrash.zip")
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+    if (bundlesGame) {
+        from(bundledGame) {
+            include("AUDIO/**", "DATA/**", "IMAGES/**", "TEXT/**")
+        }
+    }
+}
+
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(packPortFiles, PackPortFiles::assets)
+        variant.sources.assets?.addGeneratedSourceDirectory(packBundledGame, PackBundledGame::assets)
     }
 }

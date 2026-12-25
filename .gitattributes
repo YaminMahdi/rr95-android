@@ -4,6 +4,7 @@ src/game/**/*.[iI][cC][oO] binary
 third_party/dr_mp3/dr_mp3.h -text
 /LICENSE text eol=lf
 /scripts/package_linux.sh text eol=lf
+/build.sh text eol=lf
 /android/gradlew text eol=lf
 /android/gradlew.bat text eol=crlf
 *.jar binary

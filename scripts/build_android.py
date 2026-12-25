@@ -46,11 +46,18 @@ def escaped(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("tasks", nargs="*", default=["assembleRelease"],
+    parser.add_argument("tasks", nargs="*",
                         help="Gradle tasks (default: assembleRelease)")
+    build = parser.add_mutually_exclusive_group()
+    build.add_argument("--release", action="store_true", help="build the release APK (the default)")
+    build.add_argument("--debug", action="store_true", help="build the debug APK")
     parser.add_argument("--abis", help="comma-separated ABIs, such as arm64-v8a or x86_64")
     parser.add_argument("--jobs", type=int, help="most Gradle workers to use at once")
     options, gradle_options = parser.parse_known_args()
+    if options.tasks and (options.release or options.debug):
+        parser.error("give Gradle tasks or --release/--debug, not both")
+    if not options.tasks:
+        options.tasks = ["assembleDebug" if options.debug else "assembleRelease"]
 
     paths_file = TOOLS / "paths.json"
     if not paths_file.is_file() or not (TOOLS / "android").is_dir():

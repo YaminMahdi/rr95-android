@@ -41,7 +41,11 @@ class LauncherActivity : Activity() {
             pick(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_FILE)
         }
         play.setOnClickListener { if (importing) cancelled.set(true) else files.find()?.let(::startGame) }
-        showState()
+        if (data == null && intent.action != ACTION_MANAGE && BundledGame.available(this)) {
+            importBundled()
+        } else {
+            showState()
+        }
     }
 
     override fun onResume() {
@@ -130,6 +134,43 @@ class LauncherActivity : Activity() {
                         { it.message ?: getString(R.string.import_failed) },
                     ),
                 )
+            }
+        }
+    }
+
+    /** First start of an APK with game files packed in: copy them in and go straight to the game. */
+    private fun importBundled() {
+        importing = true
+        cancelled.set(false)
+        status.setText(R.string.unpacking_files)
+        progress.visibility = View.VISIBLE
+        progress.isIndeterminate = true
+        folder.isEnabled = false
+        file.isEnabled = false
+        play.setText(R.string.cancel)
+        play.visibility = View.VISIBLE
+        worker.execute {
+            var shown = -1
+            val result = runCatching {
+                PortFiles.unpack(this, files.home)
+                BundledGame.import(this, files, cancelled::get) { done, total ->
+                    val percent = if (total > 0) (done * 100 / total).toInt() else 100
+                    if (percent != shown) {
+                        shown = percent
+                        runOnUiThread { showProgress(percent) }
+                    }
+                }
+            }
+            runOnUiThread {
+                importing = false
+                if (isDestroyed) return@runOnUiThread
+                result.onFailure { android.util.Log.w("rr95", "bundled game import failed", it) }
+                val data = result.getOrNull()?.takeIf { it }?.let { files.find() }
+                if (data != null) {
+                    startGame(data)
+                } else {
+                    showState(if (cancelled.get()) null else result.exceptionOrNull()?.message)
+                }
             }
         }
     }

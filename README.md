@@ -76,20 +76,30 @@ If rr95 cannot find Road Rash, use `--data-dir "/path/to/Road Rash"` in Steam's 
 
 ### Android
 
-rr95 runs on Android 7.0 (API 24) or newer on 64-bit devices: `arm64-v8a` for phones and tablets, and `x86_64` for emulators, ChromeOS and Intel tablets. It needs OpenGL ES 2.0, and the app ID is `com.mlab.road.rash`. The APK does not include Road Rash; you need your own copy of either supported PC release.
+rr95 runs on Android 7.0 (API 24) or newer on 64-bit devices: `arm64-v8a` for phones and tablets, and `x86_64` for emulators, ChromeOS and Intel tablets. It needs OpenGL ES 2.0, and the app ID is `com.mlab.road.rash`.
+
+The APK does not include Road Rash unless you build it with your own game files in `assets/data` (see [Include game files in the APK](docs/BUILDING_ANDROID.md#include-game-files-in-the-apk)). Otherwise, you need your own copy of either supported PC release.
 
 #### Install
 
-1. Build the release APK as described in [Build rr95 for Android](docs/BUILDING_ANDROID.md). The APK is written to `android/app/build/outputs/apk/release/app-release.apk`. The guide also covers debug builds, building only `arm64-v8a`, and signing with your own key.
+1. From the rr95 source folder, build the release APK. Run `python scripts/setup_android.py` once first if you have not already.
+
+   ```bash
+   ./build.sh --release
+   ```
+
+   On Windows, run `./build.sh` from Git Bash. The same build is available as `python scripts/build_android.py`; `./build.sh --debug` builds a debug APK. The release APK is written to `android/app/build/outputs/apk/release/app-release.apk`. [Build rr95 for Android](docs/BUILDING_ANDROID.md) covers setup, debug builds, building only `arm64-v8a`, packing game files into the APK and signing with your own key.
 2. Copy the APK to your device and open it. Allow your file manager or browser to install unknown apps if Android asks. With USB debugging on, you can install it from a computer with `adb install -r android/app/build/outputs/apk/release/app-release.apk`.
-3. Open **RR95** and add your game files as described below, then tap **Play**. From then on, opening RR95 starts the game right away.
+3. Open **RR95**. If the APK was built with your game files in `assets/data`, the first start copies them into private storage and opens the game without showing the file screen. Otherwise, add your game files as described below and tap **Play**. From then on, opening RR95 starts the game right away.
 4. To return to the file screen, touch and hold the RR95 icon and choose **Game files** (Android 7.1 or newer).
 
-Release builds are signed with your computer's debug key unless you set up your own key. Keep that key, or use your own, to install updates over an older build. Earlier test builds used the app ID `io.github.yaminmahdi.rr95`; the renamed app installs separately and cannot see files, settings or saves from that build.
+Release builds are signed with your computer's debug key at `~/.android/debug.keystore` (`%USERPROFILE%\.android\debug.keystore` on Windows) unless you set up your own key. No `.jks` file is included in the source; to use your own key, point `storeFile` in `android/keystore.properties` to it as described in the [build guide](docs/BUILDING_ANDROID.md#sign-with-your-own-key). Keep that key to install updates over an older build. Earlier test builds used the app ID `io.github.yaminmahdi.rr95`; the renamed app installs separately and cannot see files, settings or saves from that build.
 
 #### Add your game files
 
-Open RR95 and use one of these methods:
+If your APK was built with `assets/data`, its game files are copied into private storage automatically on the first start, so the file screen never appears. To replace them or add optional media later, touch and hold the RR95 icon and choose **Game files** (Android 7.1 or newer).
+
+To build an APK that carries the game, put complete `DATA`, `IMAGES`, `AUDIO` and `TEXT` folders in `assets/data` before building. Without them, open RR95 and use one of these methods:
 
 - **Choose folder** - Select your Road Rash folder, the one that contains `DATA`, `IMAGES`, `AUDIO` and `TEXT`. It may be inside another folder, such as `Downloads` or an extracted archive. File and folder names are not case-sensitive.
 - **Choose ZIP or CD image** - Select a ZIP of that folder, or an `.iso` or `.bin` image of the 1996 CD. A `.bin` image must be a raw 2352-byte-per-sector image, not a `.cue` sheet.
@@ -108,7 +118,8 @@ Those are only the files rr95 checks before starting, so copy the complete origi
 
 #### Storage, settings and updates
 
-- rr95 keeps imported game files in private app storage. Once an import finishes, you can remove the original folder, ZIP or image from your device. To replace imported files later, choose **Game files** and import the new copy; the current copy stays until the new one is complete.
+- rr95 keeps imported game files, including files packed into the APK, in private app storage. Once an import finishes, you can remove the original folder, ZIP or image from your device. To replace imported files later, choose **Game files** and import the new copy; the current copy stays until the new one is complete.
+- A first start with bundled game files needs enough free space for the unpacked files plus some temporary headroom. The first launch takes longer while the files are copied; later starts open the game directly.
 - The optional USB folder stays at `Android/data/com.mlab.road.rash/files/RoadRash`. Android deletes it when you uninstall rr95.
 - Settings, saves and optional media live in private app storage. `rr95.ini` holds the settings; change them in the game's menus, because you cannot edit the file from a file manager. Uninstalling rr95 deletes its game files, settings and saves.
 - The app's only permissions are vibration and network access (for LAN races). It needs no storage permission because it uses Android's file picker and its own folders.

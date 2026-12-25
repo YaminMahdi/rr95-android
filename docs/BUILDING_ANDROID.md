@@ -9,13 +9,15 @@ You can build the APK on Windows, Linux or macOS.
    python scripts/setup_android.py
    ```
 
-3. Build the APK.
+3. Build the release APK.
 
    ```bash
-   python scripts/build_android.py
+   ./build.sh --release
    ```
 
-On Linux and macOS, the command may be `python3`. The script prints the path of each APK when it finishes. The release APK is `android/app/build/outputs/apk/release/app-release.apk`. [Install it](#install) and [add your game files](../README.md#android).
+   On Windows, run this from Git Bash. The script runs `scripts/build_android.py` with `python3` or `python`; you can also run the Python script directly. On Linux and macOS, use `python3` if `python` is not available.
+
+The script prints the path of each APK when it finishes. The release APK is `android/app/build/outputs/apk/release/app-release.apk`. [Install it](#install); to [include your game files in the APK](#include-game-files-in-the-apk), add them before building. Otherwise the app asks for them on first start.
 
 The first build takes longer because Gradle downloads its own files. If NDK 28.2.13676358 is missing, Gradle downloads it into your Android SDK. You must have accepted the SDK licenses.
 
@@ -42,35 +44,50 @@ These downloads and caches stay in the `.tools` folder inside the source folder:
 
 Build output goes into the `android` folder, mostly `android/app/build` and `android/app/.cxx`. The script also writes `android/local.properties`. Git ignores all of these.
 
-The JDK, the Android SDK and the NDK stay where they are installed. The Android build tools keep the debug key in the `.android` folder in your home folder.
+The JDK, the Android SDK and the NDK stay where they are installed. The Android build tools keep the debug key at `~/.android/debug.keystore` on Linux and macOS, or `%USERPROFILE%\.android\debug.keystore` on Windows.
 
 ## Debug and release builds
 
-A release build is the default. For a debug build, name the Gradle task:
+A release build is the default. For a debug build, use:
 
 ```bash
-python scripts/build_android.py assembleDebug
+./build.sh --debug
 ```
 
-The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. The native code is optimized in both builds. Only the debug build accepts [test arguments](#test-arguments). To build both, use `assembleDebug assembleRelease`.
+The same builds are available as Gradle tasks with `python scripts/build_android.py assembleRelease` and `python scripts/build_android.py assembleDebug`. The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`. The native code is optimized in both builds. Only the debug build accepts [test arguments](#test-arguments). To build both, use `python scripts/build_android.py assembleDebug assembleRelease`.
 
-The script passes other options to Gradle, such as `--stacktrace`. Use `--jobs 2` to limit how many Gradle workers run at once.
+The scripts pass other options to Gradle, such as `--stacktrace`. Use `--jobs 2` to limit how many Gradle workers run at once.
 
 ## Build one ABI
 
 An ABI is a processor type. The APK holds `arm64-v8a` for phones and tablets, and `x86_64` for the emulator, ChromeOS and Intel tablets. To build faster, choose one:
 
 ```bash
-python scripts/build_android.py assembleDebug --abis arm64-v8a
+./build.sh --release --abis arm64-v8a
 ```
 
-32-bit ABIs are not supported.
+`./build.sh --debug --abis arm64-v8a` builds just the debug APK. 32-bit ABIs are not supported.
+
+## Include game files in the APK
+
+You can build your own game files into the APK so that rr95 skips the file screen. Put the `DATA`, `IMAGES`, `AUDIO` and `TEXT` folders from your copy of Road Rash in `assets/data`:
+
+```text
+assets/data/AUDIO
+assets/data/DATA
+assets/data/IMAGES
+assets/data/TEXT
+```
+
+When all four folders are present, the build packs them into `roadrash.zip` inside the APK. On the first start after installing, rr95 copies them into private app storage and opens the game without asking for files. The first start needs enough free space for the unpacked files. Later starts open the game directly. Use the complete original folders; a partial copy stops at the first missing required file.
+
+Without `assets/data`, the APK carries no game files and opens the file screen as usual. `assets/data` is ignored by Git, so the files are not committed. Remove the folder and rebuild to make an APK without the game. The APK is larger when the game files are included.
 
 ## Sign with your own key
 
-Without your own key, release builds are signed with your computer's debug key. They install and run, but each computer has a different debug key. Android only updates an app when the new APK has the same key. Use your own key for any APK you share.
+Without your own key, release builds are signed with your computer's debug key. On Linux and macOS it is `~/.android/debug.keystore`; on Windows it is `%USERPROFILE%\.android\debug.keystore`. The Android build tools create it, and it is not in the source folder. A `.jks` key is used only when `android/keystore.properties` points to it. Debug-key builds install and run, but each computer has a different debug key. Android only updates an app when the new APK has the same key. Use your own key for any APK you share.
 
-1. Create a key with `keytool` from the JDK. Keep the file outside the source folder and make a backup.
+1. Create a key with `keytool` from the JDK. No `.jks` file comes with rr95. Keep the key outside the source folder and make a backup.
 
    ```bash
    keytool -genkeypair -keystore rr95-release.jks -alias rr95 -keyalg RSA -keysize 4096 -validity 10000
@@ -85,7 +102,7 @@ Without your own key, release builds are signed with your computer's debug key. 
    keyPassword=your password
    ```
 
-3. Build the release APK again.
+3. Build the release APK again with `./build.sh --release`.
 
 Git ignores `android/keystore.properties`, and `.jks` and `.keystore` files inside `android`. Never commit any of them.
 
@@ -132,10 +149,10 @@ adb logcat -s rr95
 Run the JVM tests from the source folder with the same SDK and JDK you use to build the app.
 
 ```bash
-python scripts/build_android.py testDebugUnitTest
+./build.sh testDebugUnitTest
 ```
 
-The tests use generated folders, ZIPs and CD images. They cover incomplete copies, cancellation and recovery without requiring a phone or any game files.
+The same tests run with `python scripts/build_android.py testDebugUnitTest`. They use generated folders, ZIPs and CD images. They cover detection of bundled game files, incomplete copies, cancellation and recovery without requiring a phone or any game files.
 
 ## Test the touch code on a computer
 

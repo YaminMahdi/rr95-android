@@ -10,6 +10,7 @@
     <string name="play">Play</string>
     <string name="cancel">Cancel</string>
     <string name="reading_files">Looking for Road Rash…</string>
+    <string name="unpacking_files">Unpacking Road Rash…</string>
     <string name="copying_files">Copying Road Rash… %1$d%%</string>
     <string name="import_failed">The files could not be read.</string>
     <string name="no_file_picker">This device has no file picker. Copy the files with a computer instead.</string>

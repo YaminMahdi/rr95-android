@@ -9,3 +9,4 @@ __pycache__/
 windows-fonts.bin
 !/assets/rr95data/FONTS/windows-fonts.bin
 windows-fonts-missing.txt
+/assets/data/
