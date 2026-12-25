@@ -43,7 +43,7 @@ static const UINT column_align[RR95_LAN_COLUMNS] = {DT_LEFT, DT_CENTER, DT_CENTE
 
 static struct {
     int panel, transport;
-    bool running, done, pad_mode, dirty, chosen;
+    bool running, done, pad_mode, touch_mode, dirty, chosen;
     RR95LanList list;
     RR95LanMessage message;
     char message_text[256];
@@ -59,7 +59,7 @@ static struct {
     uint64_t notice_until;
     uint64_t keys_quiet_until;       /* the key that closed the password panel must not also answer the message */
     uint32_t checking;               /* a join password is with the host: the message waits for its answer */
-    RROsk osk;                       /* the password panel's on-screen keyboard (shown when a controller is in use) */
+    RROsk osk;                       /* the password panel's on-screen keyboard (shown for a controller or touch) */
     uint64_t check_started;
     char refusal[192];               /* why the host was not reached, for the list */
     int notice_floor;                /* the list's footer line: the banner's bottom edge (0: the screen's) */
@@ -565,7 +565,7 @@ static void draw_osk(int x0, int y0, int width)
 /* enhanced netcode: a password typed in the game's own panel (host or join) - no window of its own */
 static void draw_password(void)
 {
-    bool osk = state.pad_mode;   /* (a controller: the on-screen keyboard under the field) */
+    bool osk = state.pad_mode || state.touch_mode;   /* (no keyboard at hand: the on-screen one under the field) */
     int w = U(osk ? 460 : 400), pad = U(22), body_px = U(19), field_h = U(36), hint_h = U(26);
     int osk_h = osk ? RR95_OSK_ROWS * (U(30) + U(4)) + U(10) : 0;
     if (w > canvas_width - U(20)) w = canvas_width - U(20);
@@ -585,8 +585,9 @@ static void draw_password(void)
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     if (osk) {
         draw_osk(x + pad, fy + field_h + U(14), w - 2 * pad);
-        int hy = fy + field_h + U(18) + osk_h, hw = osk_hints(0, hy, false);
-        osk_hints(x + (w - hw) / 2, hy, true);
+        int hy = fy + field_h + U(18) + osk_h, hw = state.pad_mode ? osk_hints(0, hy, false) : password_hints(0, hy, false);
+        if (state.pad_mode) osk_hints(x + (w - hw) / 2, hy, true);
+        else password_hints(x + (w - hw) / 2, hy, true);
         return;
     }
     int hy = fy + field_h + U(18), hw = password_hints(0, hy, false);
@@ -756,9 +757,10 @@ static void read_pad(RRPadState *pad)
 
 static void sync_mode(void)
 {
-    bool pad = rr_input_source_controller();
-    if (pad != state.pad_mode) {
+    bool pad = rr_input_source_controller(), touch = rr_input_source_touch();
+    if (pad != state.pad_mode || touch != state.touch_mode) {
         state.pad_mode = pad;
+        state.touch_mode = touch;
         changed();
     }
 }
@@ -959,6 +961,7 @@ static void run(void)
     read_pad(&pad);
     panel_input_start(&state.input, &pad, rr95_now_ms(), g_shim.platform_api->pad_input_events, true);
     state.pad_mode = rr_input_source_controller();
+    state.touch_mode = rr_input_source_touch();
     changed();
     bool close = false;
     MSG close_message = {0};
