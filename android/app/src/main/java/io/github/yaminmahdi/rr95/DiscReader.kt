@@ -2,12 +2,19 @@ package io.github.yaminmahdi.rr95
 
 import java.io.IOException
 import java.io.InputStream
+import java.io.SequenceInputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+import java.util.Collections
 
 /** Reads the files of an ISO 9660 disc image. */
 class DiscReader(private val channel: FileChannel) {
-    class DiscFile(val path: String, val sector: Long, val size: Long)
+    class Extent(val sector: Long, val size: Long)
+
+    /** A file or folder, in one piece as a rule. */
+    class DiscFile(val path: String, val extents: List<Extent>) {
+        val size: Long get() = extents.sumOf { it.size }
+    }
 
     private class Layout(val stride: Int, val offset: Int)
 
@@ -32,30 +39,48 @@ class DiscReader(private val channel: FileChannel) {
     private fun ByteArray.int32(at: Int): Long =
         (0..3).fold(0L) { value, i -> value or ((this[at + i].toLong() and 0xff) shl (8 * i)) }
 
-    fun files(): List<DiscFile> {
+    private fun ByteArray.extent(record: Int) = Extent(int32(record + 2), int32(record + 10))
+
+    fun files(check: () -> Unit): List<DiscFile> {
         val volume = ByteArray(SECTOR)
         readSector(VOLUME_SECTOR, volume)
         val found = ArrayList<DiscFile>()
         val seen = HashSet<Long>()
-        val pending = ArrayDeque(listOf(DiscFile("", volume.int32(ROOT_RECORD + 2), volume.int32(ROOT_RECORD + 10))))
+        val pending = ArrayDeque(listOf(DiscFile("", listOf(volume.extent(ROOT_RECORD)))))
         val data = ByteArray(SECTOR)
         while (pending.isNotEmpty()) {
             val folder = pending.removeFirst()
-            if (!seen.add(folder.sector)) continue
-            for (index in 0 until (folder.size + SECTOR - 1) / SECTOR) {
-                readSector(folder.sector + index, data)
+            // The pieces so far of a file whose next record holds another one.
+            var pieces = ArrayList<Extent>()
+            for (sector in folder.extents.asSequence().flatMap { it.sector until it.sector + (it.size + SECTOR - 1) / SECTOR }) {
+                // A damaged image can hold folders that lead back to each other or never end.
+                if (!seen.add(sector)) break
+                if (seen.size + found.size + pending.size > MAX_ITEMS) {
+                    throw IOException("The CD image is damaged or holds too many files")
+                }
+                check()
+                readSector(sector, data)
                 var at = 0
                 while (at < SECTOR) {
                     val length = data[at].toInt() and 0xff
-                    if (length < MIN_RECORD || at + length > SECTOR) break
-                    val nameLength = data[at + 32].toInt() and 0xff
+                    if (length <= NAME || at + length > SECTOR) break
+                    val nameLength = data[at + NAME - 1].toInt() and 0xff
                     // Records named 0 and 1 are the folder itself and its parent.
-                    val special = nameLength == 1 && data[at + 33] in 0..1
-                    if (!special && MIN_RECORD + nameLength <= length) {
-                        val name = String(data, at + 33, nameLength, Charsets.ISO_8859_1).substringBefore(';').trimEnd('.')
+                    val special = nameLength == 1 && data[at + NAME] in 0..1
+                    if (!special && NAME + nameLength <= length) {
+                        val name = String(data, at + NAME, nameLength, Charsets.ISO_8859_1).substringBefore(';').trimEnd('.')
                         val path = if (folder.path.isEmpty()) name else "${folder.path}/$name"
-                        val item = DiscFile(path, data.int32(at + 2), data.int32(at + 10))
-                        if (data[at + 25].toInt() and FLAG_FOLDER != 0) pending.add(item) else found.add(item)
+                        val flags = data[at + 25].toInt()
+                        pieces.add(data.extent(at))
+                        if (flags and FLAG_MORE == 0) {
+                            val item = DiscFile(path, pieces)
+                            pieces = ArrayList()
+                            if (flags and FLAG_FOLDER == 0) {
+                                found.add(item)
+                            } else if (path.count { it == '/' } < MAX_DEPTH) {
+                                pending.add(item)
+                            }
+                        }
                     }
                     at += length
                 }
@@ -64,7 +89,9 @@ class DiscReader(private val channel: FileChannel) {
         return found
     }
 
-    fun open(sector: Long, size: Long): InputStream = object : InputStream() {
+    fun open(file: DiscFile): InputStream = SequenceInputStream(Collections.enumeration(file.extents.map(::open)))
+
+    private fun open(extent: Extent): InputStream = object : InputStream() {
         private val data = ByteArray(SECTOR)
         private var position = 0L
 
@@ -75,10 +102,10 @@ class DiscReader(private val channel: FileChannel) {
 
         override fun read(into: ByteArray, offset: Int, length: Int): Int {
             if (length == 0) return 0
-            if (position >= size) return -1
+            if (position >= extent.size) return -1
             val within = (position % SECTOR).toInt()
-            if (within == 0) readSector(sector + position / SECTOR, data)
-            val count = minOf(length.toLong(), (SECTOR - within).toLong(), size - position).toInt()
+            if (within == 0) readSector(extent.sector + position / SECTOR, data)
+            val count = minOf(length.toLong(), (SECTOR - within).toLong(), extent.size - position).toInt()
             data.copyInto(into, offset, within, within + count)
             position += count
             return count
@@ -90,7 +117,10 @@ class DiscReader(private val channel: FileChannel) {
         const val RAW_SECTOR = 2352
         const val VOLUME_SECTOR = 16L
         const val ROOT_RECORD = 156
-        const val MIN_RECORD = 33
+        const val NAME = 33
         const val FLAG_FOLDER = 2
+        const val FLAG_MORE = 0x80
+        const val MAX_DEPTH = 8
+        const val MAX_ITEMS = 50_000
     }
 }
