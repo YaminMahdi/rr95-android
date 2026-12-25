@@ -17,8 +17,13 @@ object BundledGame {
     /** True when [zip] holds a file inside one of the game's folders. */
     internal fun hasGame(zip: InputStream): Boolean = ZipInputStream(zip).use { archive ->
         generateSequence { archive.nextEntry }.any { entry ->
-            val root = entry.name.substringBefore('/')
-            !entry.isDirectory && ROOTS.any { it.equals(root, ignoreCase = true) }
+            val slash = entry.name.indexOf('/')
+            if (entry.isDirectory || slash <= 0 || slash == entry.name.lastIndex) {
+                false
+            } else {
+                val root = entry.name.substring(0, slash)
+                ROOTS.any { it.equals(root, ignoreCase = true) }
+            }
         }
     }
 
