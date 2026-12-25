@@ -445,9 +445,11 @@
                 for (auto& e : g_PendingLobbyList) if (e.id == li.id) { e = li; dup = true; }
                 if (!dup && g_ListLoading) g_PendingLobbyList.push_back(li);
             }
-            __android_log_print(ANDROID_LOG_INFO, "yoyo", "okplay list in %lld ms: %d rooms, %d usable (wire %d, bad info %d, no address %d, own %d)%s",
-                static_cast<long long>(NowMs() - g_OkpListSentMs), rooms, usable, badWire, badEnum, noCands, self,
-                g_ListLoading ? "" : " - after the search finished; kept for the next one");
+            static int s_rooms = -1, s_usable = -1;   // (the search repeats: said when it changes)
+            if (rooms != s_rooms || usable != s_usable)
+                Log("room list in %lld ms: %d rooms, %d usable (wire %d, bad info %d, no address %d, own %d)",
+                    static_cast<long long>(NowMs() - g_OkpListSentMs), rooms, usable, badWire, badEnum, noCands, self);
+            s_rooms = rooms; s_usable = usable;
         }
     }
 

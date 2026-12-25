@@ -470,8 +470,8 @@ namespace oknative
         Link &link = g_Links[peer];
         if (kind == Msg::Hello)
         {
-            uint32 magic = in.u32(); uint16 protocol = in.u16(); uint32 room = in.u32(); uint64 id = in.u64();
-            if (!in.ok || magic != c_Magic || protocol != c_Protocol || !id || id == g_MyId || link.id) { enet_peer_disconnect_later(peer, 0); return; }
+            uint32 magic = in.u32(); uint16 protocol = in.u16(); uint32 room = in.u32(); uint64 id = in.u64(), wanted = in.u64();
+            if (!in.ok || magic != c_Magic || protocol != c_Protocol || !id || id == g_MyId || wanted != g_MyId || link.id) { enet_peer_disconnect_later(peer, 0); return; }
             bool known = g_Known.count(id);
             if (!g_IsOwner || room != RoomOf(g_Lobby.id) || (!g_InLobby && !known)) { Send(peer, Msg::Closed); enet_peer_disconnect_later(peer, 0); return; }
             if (!known && static_cast<int>(g_Lobby.members.size()) >= g_Lobby.limit) { Send(peer, Msg::Full); enet_peer_disconnect_later(peer, 0); return; }
@@ -509,11 +509,18 @@ namespace oknative
 
     void JoinerHears(ENetPeer *peer, Msg kind, In &in)
     {
-        if (peer != g_OwnerPeer) return;
+        bool candidate = std::find(g_Candidates.begin(), g_Candidates.end(), peer) != g_Candidates.end();
+        if (kind == Msg::Hello) { enet_peer_disconnect_later(peer, 0); return; }   /* someone took us for a host */
+        if (peer != g_OwnerPeer && !candidate) return;
         switch (kind)
         {
         case Msg::Challenge:
             if (!in.need(16)) return;
+            if (candidate)   /* the first way through to the host itself; the others are not needed */
+            {
+                g_OwnerPeer = peer;
+                DropCandidates(peer);
+            }
             memcpy(g_JoinNonce, in.p + in.o, 16);
             SendAnswer();
             break;
@@ -566,10 +573,9 @@ namespace oknative
         enet_peer_throttle_configure(peer, ENET_PEER_PACKET_THROTTLE_INTERVAL, ENET_PEER_PACKET_THROTTLE_SCALE, 0);
         if (std::find(g_Candidates.begin(), g_Candidates.end(), peer) == g_Candidates.end()) return;   /* a joiner of ours */
         if (g_Join != Join::Connecting || g_OwnerPeer) return;
-        g_OwnerPeer = peer;
-        DropCandidates(peer);
+        /* A private address may belong to another phone on this network, or to this one: only the host answers this. */
         Out o;
-        o.u8(static_cast<uint8>(Msg::Hello)); o.u32(c_Magic); o.u16(c_Protocol); o.u32(g_JoinRoom.room); o.u64(g_MyId);
+        o.u8(static_cast<uint8>(Msg::Hello)); o.u32(c_Magic); o.u16(c_Protocol); o.u32(g_JoinRoom.room); o.u64(g_MyId); o.u64(g_JoinRoom.owner);
         Send(peer, o);
     }
 

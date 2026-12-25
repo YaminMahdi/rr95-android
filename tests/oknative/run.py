@@ -24,6 +24,7 @@ CASES = [
     ("LAN, password", {"LAN": "1"}, {"OKN_PASSWORD": "chain"}, {"OKN_PASSWORD": "chain"}, 1, 0, "(pw)"),
     ("direct", {}, {}, {}, 1, 0, "RESULT ok"),
     ("direct, lobby connects first", {}, {}, {"OKN_PASSWORD": ""}, 1, 0, "join status 1"),
+    ("another phone at the host's address", {"DECOY": "1"}, {}, {"OKN_PASSWORD": ""}, 1, 0, "join status 1"),
     ("password", {}, {"OKN_PASSWORD": "chain"}, {"OKN_PASSWORD": "chain"}, 1, 0, "join status 1"),
     ("wrong, then right", {}, {"OKN_PASSWORD": "chain"}, {"OKN_PASSWORD": "club", "OKN_PASSWORD2": "chain"}, 1, 0, "join status -1"),
     ("wrong password", {}, {"OKN_PASSWORD": "chain"}, {"OKN_PASSWORD": "club"}, 1, 3, "join status -1"),
@@ -57,9 +58,15 @@ def run(index):
 
 def play(index):
     name, both, host, joiner, joiners, want, words = CASES[index]
-    port, server = free_port(), None
+    port, server, decoy, extra = free_port(), None, None, []
+    if "DECOY" in both:   # hosts a race of its own that this server does not know; it answers first
+        decoy = start({"OKN_SERVER": f"http://127.0.0.1:{free_port()}"}, "host", "decoy", "18")
+        for line in decoy.stdout:
+            if "on port" in line:
+                extra = ["--decoy", "127.0.0.1:" + line.split()[-1]]
+                break
     if "LAN" not in both:
-        server = subprocess.Popen([sys.executable, str(HERE / "rdv_standin.py"), "--port", str(port)],
+        server = subprocess.Popen([sys.executable, str(HERE / "rdv_standin.py"), "--port", str(port), *extra],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         both = {**both, "OKN_SERVER": f"http://127.0.0.1:{port}"}
         time.sleep(1.5)
@@ -74,7 +81,7 @@ def play(index):
             results.append((process.communicate(timeout=45)[0], process.returncode))
         hosting_text = hosting.communicate(timeout=45)[0]
     finally:
-        for process in [hosting, *joining, *([server] if server else [])]:
+        for process in [hosting, *joining, *([server] if server else []), *([decoy] if decoy else [])]:
             if process.poll() is None:
                 process.kill()
     good = all(code == want and words in text for text, code in results) and (want or hosting.returncode == 0)

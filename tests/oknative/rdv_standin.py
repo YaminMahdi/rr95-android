@@ -59,6 +59,7 @@ RELAY_MAX_FRAME, RELAY_MAX_BATCH, RELAY_MAX_QUEUE, RELAY_MAX_BYTES, RELAY_MAX_WA
 RE_B64U = re.compile(r"[A-Za-z0-9_-]*")   # base64url, no padding (what the mailboxes hold)
 KEY = "okp_7Qm2xV9rLs4Hd8Wn"
 WWW = ""
+DECOY = ""     # rr95: --decoy ip:port: an address of someone else, ahead of every host's own
 FAKE_IP = ""   # --fake-client-ip: pretend clients come from this public address (tests)
 # the newest drop-in, as okplay.php's LATEST_VERSION / LATEST_NOTE (--latest / --latest-note for tests)
 LATEST_VERSION = "0.7.0"
@@ -293,7 +294,7 @@ def handle(f, ip):
                 name = urllib.parse.quote(r["name"], safe="")
                 build = r.get("build") or "-"   # (as okplay.php: clients before 0.8.1 stop reading at wire)
                 exe = urllib.parse.quote(r.get("exe") or "-", safe="")
-                lines.append(f"room {rid} {r['peer']} {int(now - r['updated'])} {r['cands']} {r['enum']} {name} "
+                lines.append(f"room {rid} {r['peer']} {int(now - r['updated'])} {DECOY}{r['cands']} {r['enum']} {name} "
                              f"{r.get('wire', 0)} {build} {exe}\n")
             return 200, "".join(lines)
         if a == "knock":
@@ -372,6 +373,7 @@ if __name__ == "__main__":
     ap.add_argument("--key", default=KEY)
     ap.add_argument("--www", default="", help="also serve this folder (index.html) like the oldkid.net site")
     ap.add_argument("--fake-client-ip", default="", help="report this as every client's public IP (tests)")
+    ap.add_argument("--decoy", default="", help="list this address first for every room (tests)")
     ap.add_argument("--latest", default=LATEST_VERSION, help="the newest drop-in version to advertise")
     ap.add_argument("--latest-note", default=LATEST_NOTE)
     ap.add_argument("--latest-wsock", default=LATEST_WSOCK_VERSION, help="the newest okplay wsock version to advertise")
@@ -382,6 +384,7 @@ if __name__ == "__main__":
     KEY = args.key
     WWW = args.www
     FAKE_IP = args.fake_client_ip
+    DECOY = args.decoy + "," if args.decoy else ""
     LATEST_VERSION = args.latest
     LATEST_NOTE = args.latest_note
     LATEST_WSOCK_VERSION = args.latest_wsock
