@@ -23,7 +23,7 @@
 
 ## About
 
-rr95 is a source port of the 1996 PC game that runs on modern Windows and Linux using the files from your own copy.
+rr95 is a source port of the 1996 PC game that runs on modern Windows, Linux and Android using the files from your own copy.
 It fixes long-standing bugs and adds widescreen racing at up to 120 FPS, modern controller support,
 and more ways to customize your rider and your races.
 
@@ -73,11 +73,40 @@ On Steam Deck, switch to Desktop Mode first. Extract the archive where you want 
 
 If rr95 cannot find Road Rash, use `--data-dir "/path/to/Road Rash"` in Steam's **Launch Options** or after the desktop command. Use the full path to the folder containing `DATA`, `IMAGES`, `AUDIO` and `TEXT`.
 
+### Android
+
+rr95 needs Android 7.0 or newer and a 64-bit ARM or x86 device. The app does not include the game.
+
+1. Copy the rr95 APK to your device, open it and allow the install if Android asks. If you have the source, [build the APK](docs/BUILDING_ANDROID.md).
+2. Open rr95 and add your game files in one of these ways:
+   - **Choose folder** - Pick your Road Rash folder, the one that contains `DATA`, `IMAGES`, `AUDIO` and `TEXT`.
+   - **Choose ZIP or CD image** - Pick a ZIP of that folder, or an `.iso` or `.bin` image of the 1996 CD.
+   - **USB** - Connect the device to a computer and turn on file transfer (MTP). Copy everything in your Road Rash folder to the folder shown in the app, `Android/data/io.github.yaminmahdi.rr95/files/RoadRash`. Recent Android versions refuse `adb push` into this folder, so use MTP or the buttons above.
+3. Tap **Play**. From then on, rr95 starts the game right away.
+
+The two buttons copy the files into the app. Keep a backup of your originals. After a USB copy, rr95 plays from that folder, so keep it. To change the files later, hold the rr95 icon and tap **Game files** (Android 7.1 or newer). The buttons also accept a folder or ZIP that contains an `rr95data` folder with optional media. Uninstalling rr95 deletes the game files, settings and saves from the device.
+
+Change settings in the game's menus. On Android, `rr95.ini` is in the app's private storage, where you cannot edit it.
+
+#### Touch controls
+
+- **Steering:** put your thumb on the left side of the screen and a stick appears under it. Push it to the outer ring to lean. If you fall off, the stick walks you back to your bike.
+- **Buttons:** gas, brake, punch, kick, backhand, nitro and taunt are on the right. You can slide from gas to an attack and keep the throttle open. **Get Off** appears when you stop. Pause is in the top corner.
+- **Options:** pause a race and tap **Controls**, or tap the round button at the top right of a menu. Choose the stick, two buttons or tilt for steering, and set the steering sensitivity. You can also turn on automatic gas or the left-handed layout, change the size and opacity, turn off vibration, and drag each button to a new place with **Move Buttons**.
+
+Controllers and keyboards still work. The touch controls hide when you use one and return when you touch the screen.
+
+#### Screen and videos
+
+Races widen the view to fill phone screens up to 21:9. For smoother racing on a slower device, choose 480p in the display settings. Menus keep the original 4:3 art between blurred sides, unless you add the optional widescreen menu art.
+
+Android cannot play the MP4 videos from the 30th Anniversary Edition or the restored showroom videos. It plays the original AVI videos if your copy has them.
+
 See the [settings guide](docs/SETTINGS.md) for options and their defaults.
 
 ## Roadmap
 
-Windows builds default to 32-bit. You can also build for [Windows x64](docs/X64_PORT.md) and [Linux](docs/BUILDING_LINUX.md). A PS Vita port is planned.
+Windows builds default to 32-bit. You can also build for [Windows x64](docs/X64_PORT.md), [Linux](docs/BUILDING_LINUX.md) and [Android](docs/BUILDING_ANDROID.md). A PS Vita port is planned.
 
 Follow what we're working on next on the **[RR95 roadmap board](https://github.com/users/xzyxzy/projects/2)**.
 
@@ -102,6 +131,6 @@ Follow what we're working on next on the **[RR95 roadmap board](https://github.c
 rr95 is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPLv3).
 The bundled JPEG code retains the [Independent JPEG Group's license and notices](src/game/jpeg/README), and the bundled [dr_mp3](third_party/dr_mp3/LICENSE.txt) code retains its own notice. The Liberation fonts in `assets/rr95data/FONTS` keep their [SIL Open Font License](assets/rr95data/FONTS/LICENSE-Liberation.txt).
 
-Linux builds with FluidSynth include `GM.sf2`. The bank carries the notice "Copyright 1996 Roland Corporation U.S."
+Android builds and Linux builds with FluidSynth include `GM.sf2`. The bank carries the notice "Copyright 1996 Roland Corporation U.S."
 
 <sub>Road Rash is a trademark of Electronic Arts. rr95 is not affiliated with or endorsed by Electronic Arts.</sub>
