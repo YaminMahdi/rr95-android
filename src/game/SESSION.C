@@ -1425,7 +1425,7 @@ void __fastcall RecordRaceResult(int nRacer, const char *pszName, int nResult, D
 void __fastcall DeactivateNetworkRacer(int nClient);
 void __fastcall ReleaseClientRacerAssignments(int nClient);
 void __fastcall RemoveDepartedClient(int nClient);
-void __fastcall CloseDialogSession(struct MenuControl *pControl);
+int __fastcall CloseDialogSession(struct MenuControl *pControl);
 void __fastcall HandleJoinPacket(struct JoinPacket *pPacket);
 void __fastcall HandleRaceCommands(const struct RaceStatePacket *pMessage);
 void __fastcall ProcessRaceSyncPacket(struct RaceSyncPacket *pMessage);
@@ -1610,7 +1610,7 @@ char CloseReceiveSocket(void);
 // CloseDialogSession @ 0x00431600 -- __fastcall(ECX = optional control, also a nonzero chat-reset flag).
 // The control passes through to InitializeDialogState; zero is used for non-menu teardown.
 // FUNCTION: ROADRASH 0x00431600
-void __fastcall CloseDialogSession(MenuControl *pControl)
+int __fastcall CloseDialogSession(MenuControl *pControl)
 {
     if (g_bHasJoinedNetwork | g_bIsNetworkHost) {
         if (g_nNetworkTransport == NETWORK_TRANSPORT_TAPI) {
@@ -1644,7 +1644,7 @@ void __fastcall CloseDialogSession(MenuControl *pControl)
         g_szDlgMessage[0] = 0;
         if (!IsRaceActive()) SwitchScreen(SESSION_SCREEN_LOBBY);
     }
-    InitializeDialogState(pControl);
+    return InitializeDialogState(pControl);   /* the Disconnect rows' callback: the next screen */
 }
 
 // NETLEAVE.C's original header/declaration order is retained for byte-exact code.

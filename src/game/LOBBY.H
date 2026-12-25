@@ -26,7 +26,7 @@ DWORD __fastcall LobbyOpenJoinTransportPopup(DWORD *pControl);
 void __fastcall OpenDialogWindow(int nTransport);
 DWORD __fastcall ShowRosterDialog(int nTransport);
 DWORD __fastcall LobbyEnterChatMessages(DWORD *pControl);
-void __fastcall CloseDialogSession(MenuControl *pControl);
+int __fastcall CloseDialogSession(MenuControl *pControl);
 void __fastcall StagePendingScreen(int nSelector, int nScreen);
 void __fastcall SelectPlayerLevel(int nLevel);
 int __fastcall ExecuteDialogCallback(MenuControl *pControl);
