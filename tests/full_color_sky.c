@@ -367,6 +367,14 @@ static void paint_tunnel(const RRRaceSky *sky)
 
 static void test_tag_mask(void)
 {
+    /* An odd-width row with tags in the uploaded color's high byte, as in a direct frame. */
+    const uint32_t direct[] = {(uint32_t)RR_TWIN_TAG_SKY << 24, (uint32_t)RR_TWIN_TAG_ROAD << 24 | 0x93afffu,
+                               (uint32_t)RR_TWIN_TAG_CLOUD << 24 | 0xffffffu, 0, 0xff112233u};
+    uint32_t masked[5];
+    CHECK(rr_sky_foreground_twin(direct, 5, direct, 5, 5, 1, masked) == 2);
+    CHECK(!masked[0] && masked[1] == 0xff93afffu && !masked[2] && masked[3] == 0xff000000u &&
+          masked[4] == 0xff112233u);
+
     CHECK(rr_sky_tagged(0x93afffu | (uint32_t)RR_TWIN_TAG_SKY << 24));
     CHECK(rr_sky_tagged((uint32_t)RR_TWIN_TAG_CLOUD << 24));
     for (int tag = 0; tag < RR_TWIN_TAG_COUNT; ++tag)

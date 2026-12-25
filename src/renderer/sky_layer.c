@@ -191,8 +191,9 @@ uint32_t rr_sky_foreground_twin(const uint32_t *twin, int32_t twin_pitch, const 
         const uint32_t *t = twin + (ptrdiff_t)y * twin_pitch, *c = xrgb + (size_t)y * xrgb_pitch;
         uint32_t *o = out + (size_t)y * width;
         for (uint32_t x = 0; x < width; ++x) {
-            bool open = rr_sky_tagged(t[x]);
-            o[x] = open ? 0 : (c[x] | 0xff000000u);
+            /* A mask lets the compiler process several pixels at once on ARM. */
+            uint32_t open = rr_sky_tagged(t[x]);
+            o[x] = (c[x] | 0xff000000u) & (open - 1u);
             sky += open;
         }
     }

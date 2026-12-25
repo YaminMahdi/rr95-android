@@ -23,6 +23,9 @@ bool rr_twin_tone_build(const uint32_t reference[256], const RRColor live[256], 
 
 void rr_twin_convert_row(const uint32_t *twin, uint32_t width, const RRTwinTone *tone, uint32_t *out);
 
+/* Expand an opaque row of palette indexes into tagged reference colors. */
+void rr_twin_expand_row(const uint8_t *indexed, uint32_t width, const uint32_t lut[256], uint8_t tag, uint32_t *twin);
+
 /* Rewrites twin pixels whose color is not lut[index] of their 8-bit pixel, with tag. */
 uint64_t rr_twin_sync_rect(const uint8_t *pixels, int32_t pitch, uint32_t *twin, int32_t twin_pitch,
                            const uint32_t lut[256], uint32_t x, uint32_t y, uint32_t width, uint32_t height,

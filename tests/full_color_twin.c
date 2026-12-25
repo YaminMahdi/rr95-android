@@ -69,6 +69,22 @@ static void test_lut(void)
         CHECK(lut[i] == ((uint32_t)full[i * 4] << 16 | (uint32_t)full[i * 4 + 1] << 8 | full[i * 4 + 2]));
 }
 
+static void test_expand_row(void)
+{
+    uint8_t indexed[24];
+    uint32_t out[19];
+    for (int i = 0; i < 24; ++i) indexed[i] = (uint8_t)(255 - 15 * i);
+    for (unsigned offset = 0; offset < 8; ++offset) {
+        for (unsigned width = 0; width <= 17; ++width) {
+            memset(out, 0xff, sizeof out);
+            rr_twin_expand_row(indexed + offset, width, lut, RR_TWIN_TAG_SKY, out + 1);
+            CHECK(out[0] == UINT32_MAX && out[width + 1] == UINT32_MAX);
+            for (unsigned x = 0; x < width; ++x)
+                CHECK(out[x + 1] == RR_TWIN_PIXEL(lut, indexed[offset + x], RR_TWIN_TAG_SKY));
+        }
+    }
+}
+
 /* The fades in RACEFADE.C, RACESTART.C, RACEPAUSE.C and RACELOAD.C, step for step. */
 static void test_race_fades(void)
 {
@@ -660,6 +676,7 @@ int main(void)
 {
     make_palette();
     test_lut();
+    test_expand_row();
     test_race_fades();
     test_not_a_brightness_step();
     test_convert_and_compare();

@@ -75,6 +75,23 @@ void rr_twin_convert_row(const uint32_t *twin, uint32_t width, const RRTwinTone 
     }
 }
 
+void rr_twin_expand_row(const uint8_t *indexed, uint32_t width, const uint32_t lut[256], uint8_t tag, uint32_t *twin)
+{
+    uint32_t x = 0;
+#if defined(__AARCH64EL__)
+    /* Load eight indexes at a time, with the first in the low byte. A clipped row can start unaligned. */
+    const uint64_t tags = (uint64_t)tag << 56 | (uint64_t)tag << 24;
+    for (; width - x >= 8; x += 8) {
+        uint64_t eight, pair[4];
+        memcpy(&eight, indexed + x, sizeof eight);
+        for (int i = 0; i < 4; ++i, eight >>= 16)
+            pair[i] = lut[(uint8_t)eight] | (uint64_t)lut[(uint8_t)(eight >> 8)] << 32 | tags;
+        memcpy(twin + x, pair, sizeof pair);
+    }
+#endif
+    for (; x < width; ++x) twin[x] = RR_TWIN_PIXEL(lut, indexed[x], tag);
+}
+
 uint64_t rr_twin_sync_rect(const uint8_t *pixels, int32_t pitch, uint32_t *twin, int32_t twin_pitch,
                            const uint32_t lut[256], uint32_t x, uint32_t y, uint32_t width, uint32_t height,
                            uint8_t tag)

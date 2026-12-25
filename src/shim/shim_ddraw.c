@@ -493,6 +493,7 @@ static void twin_blit_rows(ShimSurface *dst, ShimSurface *src, const ShimSurface
     uint8_t tag = source_twin ? RR_TWIN_TAG_COPY
                               : g_shim.twin_source_tag ? g_shim.twin_source_tag(&src->iface) : RR_TWIN_TAG_HUD;
     LONG width = change->rect.right - change->rect.left;
+    if (width <= 0) return;
     for (LONG y = 0; y < change->rect.bottom - change->rect.top; ++y) {
         const uint8_t *from = pixels + (ptrdiff_t)y * pitch;
         uint32_t *to = dst->twin + (ptrdiff_t)(change->rect.top + y) * dst->twin_pitch + change->rect.left;
@@ -512,7 +513,7 @@ static void twin_blit_rows(ShimSurface *dst, ShimSurface *src, const ShimSurface
             for (LONG x = 0; x < width; ++x)
                 if (from[x] != key) to[x] = RR_TWIN_PIXEL(g_twin.lut, from[x], tag);
         } else {
-            for (LONG x = 0; x < width; ++x) to[x] = RR_TWIN_PIXEL(g_twin.lut, from[x], tag);
+            rr_twin_expand_row(from, (uint32_t)width, g_twin.lut, tag, to);
         }
     }
 }
