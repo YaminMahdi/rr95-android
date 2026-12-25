@@ -5,6 +5,9 @@
 #include "tilt.h"
 
 #include <SDL3/SDL.h>
+#ifdef __ANDROID__
+#include <jni.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -62,6 +65,23 @@ static void ask_for_insets(void)
     SDL_SendAndroidMessage(INSETS_WANTED, 0);
 #endif
 }
+
+#ifdef __ANDROID__
+void rr_platform_sdl3_finish_android(void)
+{
+    JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
+    jobject activity = (jobject)SDL_GetAndroidActivity();
+    if (!env || !activity) return;
+    jclass cls = (*env)->GetObjectClass(env, activity);
+    if (cls) {
+        jmethodID finish = (*env)->GetMethodID(env, cls, "finishAndRemoveTask", "()V");
+        if (finish) (*env)->CallVoidMethod(env, activity, finish);
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+        (*env)->DeleteLocalRef(env, cls);
+    }
+    (*env)->DeleteLocalRef(env, activity);
+}
+#endif
 
 static RRStatus window_configure(RRWindow *, const RRWindowSettings *);
 

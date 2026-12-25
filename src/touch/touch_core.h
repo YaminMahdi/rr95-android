@@ -30,13 +30,14 @@ typedef enum RRTouchControl {
     RR_TOUCH_QUIT,
     RR_TOUCH_EDIT_DONE,
     RR_TOUCH_EDIT_RESET,
+    RR_TOUCH_EXIT,
     RR_TOUCH_CONTROLS,
     RR_TOUCH_NONE = RR_TOUCH_CONTROLS
 } RRTouchControl;
 
 typedef enum RRTouchMode {
     RR_TOUCH_MODE_OFF,    /* No controls; touches belong to the game. */
-    RR_TOUCH_MODE_MENU,   /* Back and options beside the menu; other touches are clicks. */
+    RR_TOUCH_MODE_MENU,   /* Back, options and exit beside the menu; other touches are clicks. */
     RR_TOUCH_MODE_SKIP,   /* Demo races and finished races: a tap anywhere moves on. */
     RR_TOUCH_MODE_RIDE,
     RR_TOUCH_MODE_WALK,   /* Running back to the bike: the stick walks. */
@@ -61,7 +62,8 @@ typedef enum RRTouchCommand {
     RR_TOUCH_DO_OPTIONS,
     RR_TOUCH_DO_SKIP,
     RR_TOUCH_DO_EDIT_DONE,
-    RR_TOUCH_DO_EDIT_RESET
+    RR_TOUCH_DO_EDIT_RESET,
+    RR_TOUCH_DO_EXIT
 } RRTouchCommand;
 
 enum {

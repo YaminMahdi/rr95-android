@@ -234,8 +234,16 @@ static void commands(void)
     CHECK(rr_touch_owns(&touch, at(RR_TOUCH_BACK).x, at(RR_TOUCH_BACK).y));
     CHECK(at(RR_TOUCH_BACK).x + at(RR_TOUCH_BACK).rx <= phone.picture_left);
     CHECK(at(RR_TOUCH_OPTIONS).x - at(RR_TOUCH_OPTIONS).rx >= phone.picture_right);
+    CHECK(at(RR_TOUCH_EXIT).shown);
+    CHECK(at(RR_TOUCH_EXIT).x == at(RR_TOUCH_OPTIONS).x);
+    CHECK(at(RR_TOUCH_EXIT).y > phone.height / 2);
+    CHECK(at(RR_TOUCH_EXIT).y + at(RR_TOUCH_EXIT).ry <= phone.height - phone.inset_bottom + 0.5f);
+    CHECK(at(RR_TOUCH_EXIT).rx == at(RR_TOUCH_EXIT).ry);
+    CHECK(rr_touch_owns(&touch, at(RR_TOUCH_EXIT).x, at(RR_TOUCH_EXIT).y));
     press(1, RR_TOUCH_BACK, 1600);
     CHECK(lift(1, RR_TOUCH_BACK, 1650) == RR_TOUCH_DO_BACK);
+    press(1, RR_TOUCH_EXIT, 1700);
+    CHECK(lift(1, RR_TOUCH_EXIT, 1750) == RR_TOUCH_DO_EXIT);
 
     rr_touch_set_game(&touch, &(RRTouchGame){RR_TOUCH_MODE_SKIP, false, false}, 2000);
     CHECK(rr_touch_down(&touch, 1, 1200, 500, 2500) == RR_TOUCH_DO_NOTHING); /* Still mashing Kick. */

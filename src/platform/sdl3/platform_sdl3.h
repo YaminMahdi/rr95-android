@@ -20,6 +20,11 @@ void *rr_platform_sdl3_window_handle(RRWindow *window);
 RRStatus rr_platform_sdl3_text_input(RRWindow *window, bool on);
 #endif
 
+#ifdef __ANDROID__
+/* Closes the Android activity and removes its task from Recents when exiting cleanly. */
+void rr_platform_sdl3_finish_android(void);
+#endif
+
 /* Debug input: queues a key event in SDL's own event queue, never the desktop. */
 RRStatus rr_platform_sdl3_inject_key(RRPlatform *platform, RRWindow *window, RRKey key, bool down, bool from_pad);
 

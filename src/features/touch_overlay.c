@@ -66,6 +66,7 @@ static const Look looks[RR_TOUCH_CONTROLS] = {
     [RR_TOUCH_QUIT] = {RR_TOUCH_ICON_QUIT, RR_TOUCH_TEXT_QUIT, WHITE},
     [RR_TOUCH_EDIT_DONE] = {-1, RR_TOUCH_TEXT_DONE, YELLOW},
     [RR_TOUCH_EDIT_RESET] = {-1, RR_TOUCH_TEXT_RESET, WHITE},
+    [RR_TOUCH_EXIT] = {RR_TOUCH_ICON_EXIT, -1, WHITE},
 };
 
 static uint32_t *atlas;
@@ -176,7 +177,7 @@ static bool build_atlas(const RRTouch *touch)
     add_pill(&sheet, PIC_PILL_SMALL_RING, edit->rx * 2, edit->ry * 2, line);
     for (int i = 0; i < RR_TOUCH_CONTROLS; ++i) {
         const RRTouchPlace *place = &touch->places[i];
-        bool pill = i >= RR_TOUCH_OPTIONS && (paused || i > RR_TOUCH_OPTIONS);
+        bool pill = (i >= RR_TOUCH_RESUME && i <= RR_TOUCH_EDIT_RESET) || (i == RR_TOUCH_OPTIONS && paused);
         float icon = pill ? 24 * unit : place->rx * (looks[i].text >= 0 ? 1.02f : 1.15f);
         if (i == RR_TOUCH_OPTIONS && !paused) icon = place->rx * 1.15f;
         if (looks[i].icon >= 0) add_icon(&sheet, (Picture)(PIC_ICON + i), (RRTouchIcon)looks[i].icon, icon);

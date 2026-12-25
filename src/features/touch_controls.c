@@ -263,6 +263,9 @@ static void obey(RRTouchCommand command)
         rr_touch_set_options(&touch, &options);
         break;
     }
+    case RR_TOUCH_DO_EXIT:
+        shim_window_post(g_dwMainWindow, WM_CLOSE, 0, 0);
+        break;
     default: return;
     }
     shim_log("touch: command %d", (int)command);

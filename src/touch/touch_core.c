@@ -73,7 +73,8 @@ static bool wanted(const RRTouch *touch, RRTouchControl control)
     case RR_TOUCH_TAUNT: return ride;
     case RR_TOUCH_DISMOUNT: return mode == RR_TOUCH_MODE_EDIT || (ride && touch->game.can_dismount);
     case RR_TOUCH_PAUSE: return racing_mode(mode);
-    case RR_TOUCH_BACK: return mode == RR_TOUCH_MODE_MENU;
+    case RR_TOUCH_BACK:
+    case RR_TOUCH_EXIT: return mode == RR_TOUCH_MODE_MENU;
     case RR_TOUCH_OPTIONS: return mode == RR_TOUCH_MODE_MENU || mode == RR_TOUCH_MODE_PAUSED;
     case RR_TOUCH_RESUME:
     case RR_TOUCH_QUIT: return mode == RR_TOUCH_MODE_PAUSED;
@@ -176,6 +177,7 @@ static void lay_out(RRTouch *touch)
                 view->inset_top + edge, r);
     float options_x = view->width - view->inset_right - (right_room > edge * 2 ? fminf(right_room / 2, edge * 1.6f) : edge);
     float options_y = view->inset_top + edge;
+    place_round(touch, RR_TOUCH_EXIT, options_x, view->height - view->inset_bottom - edge, r);
     float middle = view->width / 2, row = view->height * 0.80f;
     if (touch->game.mode == RR_TOUCH_MODE_PAUSED) {
         float rx = 78 * unit, ry = 25 * unit, gap = 2 * rx + 14 * unit;
@@ -492,6 +494,7 @@ static RRTouchCommand command_of(RRTouchControl control)
     case RR_TOUCH_QUIT: return RR_TOUCH_DO_QUIT;
     case RR_TOUCH_EDIT_DONE: return RR_TOUCH_DO_EDIT_DONE;
     case RR_TOUCH_EDIT_RESET: return RR_TOUCH_DO_EDIT_RESET;
+    case RR_TOUCH_EXIT: return RR_TOUCH_DO_EXIT;
     default: return RR_TOUCH_DO_NOTHING;
     }
 }

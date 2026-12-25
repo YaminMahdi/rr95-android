@@ -74,10 +74,13 @@ PARTS(play) = {{POLYGON, {3, 43, 9}}, {END, {0}}};
 PARTS(quit) = {{LINE, {-44, -44, 44, 44, 13, 13}}, {LINE, {-44, 44, 44, -44, 13, 13}}, {END, {0}}};
 PARTS(left) = {{POLYGON, {3, 57, 8}}, {END, {0}}};
 PARTS(right) = {{POLYGON, {3, 60, 8}}, {END, {0}}};
+PARTS(exit) = {{LINE, {-56, -56, -6, -56, 10, 10}}, {LINE, {-56, -56, -56, 56, 10, 10}},
+               {LINE, {-56, 56, -6, 56, 10, 10}},   {LINE, {-16, 0, 56, 0, 10, 10}},
+               {LINE, {58, 0, 24, -32, 10, 10}},    {LINE, {58, 0, 24, 32, 10, 10}}, {END, {0}}};
 
 static const Part *const icons[RR_TOUCH_ICONS] = {
     gas_parts,   brake_parts,    swing_parts, kick_parts, backhand_parts, nitro_parts, taunt_parts, dismount_parts,
-    pause_parts, back_parts,     options_parts, play_parts, quit_parts,   left_parts,  right_parts};
+    pause_parts, back_parts,     options_parts, play_parts, quit_parts,   left_parts,  right_parts, exit_parts};
 
 static float line_distance(const float *v, float x, float y)
 {

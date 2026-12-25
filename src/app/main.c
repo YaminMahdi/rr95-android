@@ -279,6 +279,7 @@ _Noreturn void __real_exit(int status);
 _Noreturn void __wrap_exit(int status)
 {
     if (g_shim.main_thread && GetCurrentThreadId() == g_shim.main_thread) shim_shutdown();
+    if (status == 0) rr_platform_sdl3_finish_android();
     __real_exit(status);
 }
 #endif
