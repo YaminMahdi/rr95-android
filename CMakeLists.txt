@@ -324,7 +324,8 @@ add_library(rr95_shim OBJECT
     src/features/odometer.c
     src/features/far_texture_colors.c src/features/far_texture_colors_race.c
     src/features/symmetric_steering.c src/features/restroom_pictures.c src/features/menu_navigation.c src/features/sound_mix.c src/features/gamepad_glyphs.c
-    src/features/ps1_controls.c src/features/vibration.c src/features/taunt.c src/features/cd_player.c src/features/cd_player_logic.c src/features/race_pause_controls.c src/features/native_120hz.c src/features/frame_limit.c src/features/vsync.c
+    src/features/ps1_controls.c src/features/vibration.c src/features/taunt.c src/features/touch_controls.c src/features/touch_overlay.c src/features/touch_text.c src/touch/touch_core.c src/touch/touch_art.c
+    src/features/cd_player.c src/features/cd_player_logic.c src/features/race_pause_controls.c src/features/native_120hz.c src/features/frame_limit.c src/features/vsync.c
     src/features/build_info.c src/features/save_slots.c src/features/panel_kit.c src/features/panel_input.c src/features/save_screen.c src/features/grudges.c src/features/grudge_sheet.c
     src/features/rider_livery.c src/features/rider_colors.c src/features/rider_colors_race.c src/features/rider_colors_screen.c
     src/features/achievements.c src/features/achievements_race.c src/features/achievements_runtime.c src/features/achievements_screen.c
@@ -720,6 +721,10 @@ if(BUILD_TESTING)
         LIBRARIES rr95_port_core rr95_settings ARGS "${CMAKE_CURRENT_BINARY_DIR}/game_folder")
     rr95_add_unit_test(rr95_pad_tests NAME pad_units SOURCES tests/pad_units.c LIBRARIES rr95_port_core)
     rr95_add_unit_test(rr95_input_source_tests NAME input_source SOURCES tests/input_source.c LIBRARIES rr95_port_core)
+    rr95_add_unit_test(rr95_touch_core_tests NAME touch_core SOURCES tests/touch_core.c src/touch/touch_core.c LIBRARIES rr95_port_core)
+    if(UNIX)
+        target_link_libraries(rr95_touch_core_tests PRIVATE m)
+    endif()
 
     rr95_add_unit_test(rr95_gamepad_glyphs_tests NAME gamepad_glyphs
         SOURCES tests/gamepad_glyphs.c src/features/gamepad_glyphs.c src/features/cd_player_logic.c
@@ -1061,7 +1066,13 @@ if(BUILD_TESTING)
     rr95_add_unit_test(rr95_rider_colors_screen_tests NAME rider_colors_screen GAME_OBJECTS
         SOURCES tests/rider_colors_screen.c src/features/rider_livery.c LIBRARIES rr95_api user32 gdi32
         OPTIONS -Wall -Wextra -Werror)
-    set_source_files_properties(tests/rider_colors_screen.c PROPERTIES COMPILE_OPTIONS "-fwhole-program;-O2")
+    # Only what the tests reach may stay, since the rest needs the whole game.
+    if(CMAKE_C_COMPILER_ID MATCHES Clang)
+        set_source_files_properties(tests/rider_colors_screen.c PROPERTIES COMPILE_OPTIONS "-ffunction-sections;-fdata-sections;-O2")
+        target_link_options(rr95_rider_colors_screen_tests PRIVATE -Wl,--gc-sections)
+    else()
+        set_source_files_properties(tests/rider_colors_screen.c PROPERTIES COMPILE_OPTIONS "-fwhole-program;-O2")
+    endif()
     rr95_add_unit_test(rr95_achievements_tests NAME achievements
         SOURCES tests/achievements.c src/features/achievements.c
         LIBRARIES rr95_settings user32 ARGS "${CMAKE_CURRENT_BINARY_DIR}/achievements-test"
@@ -1106,6 +1117,16 @@ if(BUILD_TESTING)
     add_dependencies(rr95_build_info_tests rr95_build_info)
     rr95_add_unit_test(rr95_sdl_backend_test NAME sdl3_backend SOURCES tests/sdl_backend.c
         LIBRARIES rr95_sdl3_backend SDL3::SDL3 ARGS "${CMAKE_CURRENT_BINARY_DIR}/sdl_backend")
+
+    rr95_add_unit_test(rr95_touch_controls_tests NAME touch_controls GAME_OBJECTS
+        SOURCES tests/touch_controls.c src/features/touch_controls.c src/features/touch_overlay.c src/features/touch_text.c
+            src/touch/touch_core.c src/touch/touch_art.c src/features/panel_kit.c src/features/feature_files.c
+            src/app/display_strings.c
+        LIBRARIES rr95_sdl3_backend rr95_settings rr95_port_core SDL3::SDL3 user32 gdi32
+        ARGS "${CMAKE_CURRENT_BINARY_DIR}/touch-controls.ini")
+    set_source_files_properties(tests/touch_controls.c src/features/touch_controls.c src/features/touch_overlay.c
+        src/features/touch_text.c PROPERTIES COMPILE_OPTIONS "-Werror;-Wno-cast-function-type")
+    target_link_options(rr95_touch_controls_tests PRIVATE -Wl,--gc-sections)
 
     rr95_add_unit_test(rr95_ddraw_shim_test NAME ddraw_shim SOURCES tests/ddraw_shim.c src/shim/shim_ddraw.c
         LIBRARIES rr95_sdl3_backend SDL3::SDL3 gdi32 OPTIONS -Wall -Wextra -Werror -Wno-cast-function-type

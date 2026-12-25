@@ -498,6 +498,7 @@ static void retry_pending_close(void)
 static void handle_event(const RREvent *event)
 {
     if (event->type == RR_EVENT_PAD_INPUT && g_shim.pad_blocked) return;
+    if (g_shim.touch_hook && g_shim.touch_hook(event)) return;
     rr_input_source_event(event);
     if (g_shim.input_hook) g_shim.input_hook(event);
     if (g_shim.event_hook && g_shim.event_hook(event)) return;
@@ -591,6 +592,7 @@ void shim_pump_platform_events(void)
     if (g_shim.pump_hook) {
         g_shim.pump_hook();
     }
+    if (g_shim.touch_pump_hook) g_shim.touch_pump_hook();
     static uint64_t last_capture_refresh;
     if (g_shim.config.capture_interval_ms && elapsed - last_capture_refresh >= g_shim.config.capture_interval_ms) {
         last_capture_refresh = elapsed;

@@ -2,6 +2,7 @@
 #include "../compat/symmetric_steering_bridge.h"
 #include "../compat/ps1_controls_bridge.h"
 #include "../compat/taunt_bridge.h"
+#include "../compat/touch_bridge.h"
 #include "RACEINPUT.H"
 
 extern RaceControlAction g_aControlActions[RACE_CONTROL_COUNT];
@@ -39,7 +40,7 @@ DWORD PollInput(void)
     int nControl;
 
     rr95_cd_player_poll(); if (g_szChatDraftText[0]) dwInput = 0;
-    else dwInput = ReadKeyboardInput();
+    else dwInput = rr95_touch_poll(ReadKeyboardInput());
     if (rr95_ps1_controls_enabled()) return rr95_taunt_poll(rr95_ps1_controls_poll(dwInput)); if (g_bJoystickEnabled) {
         info.dwSize = sizeof(info);
         info.dwFlags = 0x8cb;

@@ -30,6 +30,8 @@ static const char *const odometer_words[] = {"ridden", "remaining"};
 static const char *const cd_player_words[] = {"off", "popup", "always"};
 static const char *const cd_order_words[] = {"normal", "shuffle_disc", "shuffle_all"};
 static const char *const course_map_words[] = {"off", "whole_course", "this_race"};
+static const char *const touch_words[] = {"auto", "on", "off"};
+static const char *const touch_steering_words[] = {"stick", "buttons", "tilt"};
 static const char *const unit_words[] = {"auto", "metric", "imperial"};
 #ifdef RR95_PORTABLE_GDI
 static const char *const menu_font_words[] = {"shareable", "windows"};
@@ -53,6 +55,7 @@ const RRSchemaSection rr_schema_sections[] = {
     {"Sound", "; Sound Mix levels (0 to 100) and independent mutes."},
     {"Language", "; Automatic follows the system language, with English as the fallback."},
     {"Features", "; Optional rr95 features. Turn a switch off to restore the original behavior."},
+    {"Touch", "; On-screen controls. The game sets these under Controls on its pause screen."},
     {"Saved by the game, do not edit", "; Control bindings, mixer levels and anything rr95 has no name for yet."},
 };
 const size_t rr_schema_section_count = sizeof rr_schema_sections / sizeof rr_schema_sections[0];
@@ -198,10 +201,19 @@ const RRSchemaField rr_schema_fields[] = {
     FLAG(RR_SCHEMA_FEATURES, "vibration", "RR95Vibration"),
     FLAG(RR_SCHEMA_FEATURES, "taunt_angers_riders", "RR95TauntAngersRiders"),
     {RR_SCHEMA_FEATURES, "odometer", "RR95Odometer", RR_FIELD_CHOICE, 4, 0, 1, odometer_words, "ridden, remaining"},
+    {RR_SCHEMA_TOUCH, "touch_controls", "RR95TouchControls", RR_FIELD_CHOICE, 4, 0, 2, touch_words,
+     "auto (while you use the touch screen), on, off"},
+    {RR_SCHEMA_TOUCH, "steering", "RR95TouchSteering", RR_FIELD_CHOICE, 4, 0, 2, touch_steering_words, "stick, buttons, tilt"},
+    {RR_SCHEMA_TOUCH, "sensitivity", "RR95TouchSensitivity", RR_FIELD_NUMBER, 4, 50, 200, NULL, "steering, 50 to 200 percent"},
+    FLAG(RR_SCHEMA_TOUCH, "auto_gas", "RR95TouchAutoGas"),
+    {RR_SCHEMA_TOUCH, "button_size", "RR95TouchSize", RR_FIELD_NUMBER, 4, 60, 160, NULL, "60 to 160 percent"},
+    {RR_SCHEMA_TOUCH, "opacity", "RR95TouchOpacity", RR_FIELD_NUMBER, 4, 10, 100, NULL, "10 to 100 percent"},
+    FLAG(RR_SCHEMA_TOUCH, "left_handed", "RR95TouchLeftHanded"),
     {RR_SCHEMA_SAVED, "controls", "Controls", RR_FIELD_HEX, 0, 0, 0, NULL, NULL},
     {RR_SCHEMA_SAVED, "classic_controls", "RR95ClassicControls", RR_FIELD_HEX, 11, 0, 0, NULL, NULL},
     {RR_SCHEMA_SAVED, "music_controls", "RR95MusicControls", RR_FIELD_HEX, 3, 0, 0, NULL, NULL},
     {RR_SCHEMA_SAVED, "taunt_controls", "RR95TauntControls", RR_FIELD_HEX, 4, 0, 0, NULL, NULL},
+    {RR_SCHEMA_SAVED, "touch_layout", "RR95TouchLayout", RR_FIELD_HEX, 48, 0, 0, NULL, NULL},
     {RR_SCHEMA_SAVED, "mixer", "Mixer", RR_FIELD_HEX, 0, 0, 0, NULL, NULL},
     TEXT(RR_SCHEMA_SAVED, "last_dialed", "Redial", 16, NULL),
     TEXT(RR_SCHEMA_SAVED, "last_ipx_host", "Reconnect", 16, NULL),

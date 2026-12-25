@@ -52,6 +52,7 @@ int g_anRiderAnimMap[ANIMATION_MAP_WORDS];
 static int pause_mode, pauses, resumes, releases;
 int rr95_race_music_pause(void) { return 0; }
 int rr95_race_music_resume(void) { return 0; }
+uint32_t rr95_touch_poll(uint32_t input) { return input; }
 void PauseMidiStream(void) {}
 void rr95_race_pause_begin(int choice, const char *format) { (void)choice; (void)format; }
 void rr95_race_pause_end(void) {}

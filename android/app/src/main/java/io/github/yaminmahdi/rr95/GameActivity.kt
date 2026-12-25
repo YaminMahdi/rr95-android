@@ -44,6 +44,8 @@ class GameActivity : SDLActivity() {
         super.loadLibraries()
     }
 
+    override fun createSDLSurface(context: Context) = GameSurface(context)
+
     override fun getLibraries() = arrayOf("SDL3", "main")
 
     override fun getArguments(): Array<String> {

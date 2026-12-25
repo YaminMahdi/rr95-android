@@ -12,6 +12,8 @@ bool rr95_vibration_select(bool value);
 void rr95_vibration_focus(bool focused);
 void rr95_vibration_pump(const RRPadState *pad);
 void rr95_vibration_stop(void);
+/* A light click under the thumb, for on-screen buttons. */
+void rr95_vibration_tick(void);
 void rr95_vibration_prepare(int screen);
 void rr95_vibration_navigation(int screen);
 char *rr95_vibration_text(uint32_t id);

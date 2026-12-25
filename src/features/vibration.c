@@ -56,7 +56,7 @@ static void pulse(uint16_t strength, uint32_t milliseconds, bool confirmation)
 {
     if (!enabled || !focused || (!confirmation && !racing()) || !g_shim.platform ||
         !g_shim.platform_api || !g_shim.platform_api->pad_rumble) return;
-    uint32_t id = rr_input_source_active_pad();
+    uint32_t id = rr_input_source_rumble_device();
     if (!id) return;
     if (observed_device != id) {
         rr95_vibration_stop();
@@ -78,6 +78,11 @@ static void pulse(uint16_t strength, uint32_t milliseconds, bool confirmation)
     preview = confirmation;
     shim_trace("vibration: %u for %u ms", (unsigned)strength, (unsigned)milliseconds);
 }
+void rr95_vibration_tick(void)
+{
+    /* Never cut a crash short for a button press. */
+    if (!device && rr_input_source_touch()) pulse(9000, 12, true);
+}
 bool rr95_vibration_startup(RRSettings *settings)
 {
     rr95_vibration_stop();
@@ -85,7 +90,12 @@ bool rr95_vibration_startup(RRSettings *settings)
     enabled = false;
     focused = true;
     observed_device = failed_device = 0;
+#ifdef __ANDROID__
+    /* A phone is its own controller, and its vibrator is always there. */
+    return rr_feature_flag_load_default(settings, "RR95Vibration", true, &enabled);
+#else
     return rr_feature_flag_load(settings, "RR95Vibration", &enabled);
+#endif
 }
 bool rr95_vibration_enabled(void) { return enabled; }
 bool rr95_vibration_select(bool value)
@@ -104,13 +114,13 @@ void rr95_vibration_focus(bool value)
 }
 void rr95_vibration_pump(const RRPadState *pad)
 {
-    uint32_t id = pad && pad->connected ? pad->id : 0;
+    uint32_t id = rr_input_source_touch() ? RR_DEVICE_RUMBLE_ID : pad && pad->connected ? pad->id : 0;
     if (id != observed_device) {
         rr95_vibration_stop();
         observed_device = id;
         failed_device = 0;
     }
-    if (!id || id != rr_input_source_active_pad() || !enabled || !focused || (!preview && !racing())) {
+    if (!id || id != rr_input_source_rumble_device() || !enabled || !focused || (!preview && !racing())) {
         rr95_vibration_stop();
         return;
     }
@@ -136,7 +146,7 @@ void rr95_vibration_surface(void *entity, int surface)
 {
     struct Racer *bike = entity;
     if (!bike || bike != g_pPlayerRacer || !enabled || !focused || !racing()) return;
-    if (!surface || !rr_input_source_active_pad()) { rough = false; return; }
+    if (!surface || !rr_input_source_rumble_device()) { rough = false; return; }
     if (!rough) { rough = true; rough_since = now_ms(); }
     if (now_ms() - rough_since < ROUGH_LIMIT_MS) pulse(26000, 150, false);
 }

@@ -4,7 +4,7 @@
 
 #include "pad_map.h"
 
-enum { SOURCE_NONE, SOURCE_KEYBOARD, SOURCE_CONTROLLER };
+enum { SOURCE_NONE, SOURCE_KEYBOARD, SOURCE_CONTROLLER, SOURCE_TOUCH };
 
 static int source;
 static bool connected;
@@ -42,6 +42,8 @@ void rr_input_source_event(const RREvent *event)
         if (!event->data.key.repeat && !event->data.key.from_pad) source = SOURCE_KEYBOARD;
         break;
     case RR_EVENT_MOUSE_DOWN:
+        if (!event->data.button.from_touch) source = SOURCE_KEYBOARD;
+        break;
     case RR_EVENT_MOUSE_WHEEL:
         source = SOURCE_KEYBOARD;
         break;
@@ -79,10 +81,26 @@ void rr_input_source_pad(const RRPadState *pad)
 
 bool rr_input_source_controller(void)
 {
-    return connected && source != SOURCE_KEYBOARD;
+    return connected && source != SOURCE_KEYBOARD && source != SOURCE_TOUCH;
 }
 
 uint32_t rr_input_source_active_pad(void)
 {
     return connected && source == SOURCE_CONTROLLER ? device : 0;
+}
+
+void rr_input_source_set_touch(bool touch)
+{
+    if (touch) source = SOURCE_TOUCH;
+    else if (source == SOURCE_TOUCH) source = SOURCE_NONE;
+}
+
+bool rr_input_source_touch(void)
+{
+    return source == SOURCE_TOUCH;
+}
+
+uint32_t rr_input_source_rumble_device(void)
+{
+    return source == SOURCE_TOUCH ? RR_DEVICE_RUMBLE_ID : rr_input_source_active_pad();
 }

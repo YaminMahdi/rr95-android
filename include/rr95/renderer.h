@@ -198,6 +198,25 @@ typedef struct RRHudLayer {
     RRRect dirty;
 } RRHudLayer;
 
+/* One textured rectangle in output pixels, its colors multiplied by tint. */
+typedef struct RRSprite {
+    float x, y, width, height;
+    uint16_t source_x, source_y, source_width, source_height;
+    uint32_t tint;
+} RRSprite;
+
+/* Sprites from one straight-alpha ARGB picture, drawn over everything else in one batch. The picture
+ * is copied when generation changes; the sprites are copied on every call. */
+typedef struct RRSpriteLayer {
+    const uint32_t *pixels;
+    uint32_t width, height;
+    uint64_t generation;
+    const RRSprite *sprites;
+    uint32_t count;
+} RRSpriteLayer;
+
+enum { RR_SPRITE_LAYERS = 2, RR_SPRITE_LIMIT = 128 };
+
 typedef struct RRPresentation {
     bool widescreen;
     bool menu;
@@ -354,6 +373,8 @@ typedef struct RRRendererApi {
     RRStatus (*present_twin)(RRRenderer *, RRSurface *frame, const RRTwinFrame *twin, RRTwinCheck *check);
     /* Optional: wait for the display refresh before showing each frame. */
     RRStatus (*set_vsync)(RRRenderer *, bool enabled);
+    /* Replaces one of RR_SPRITE_LAYERS overlay layers, drawn in order over everything; NULL hides it. */
+    RRStatus (*sprites_set)(RRRenderer *, uint32_t layer, const RRSpriteLayer *);
 } RRRendererApi;
 
 #ifdef __cplusplus

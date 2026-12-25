@@ -24,6 +24,9 @@ struct RRPlatform {
     SDL_JoystickID pad_id;
     SDL_JoystickID virtual_id;
     SDL_Joystick *virtual_pad;
+    SDL_Haptic *haptic;
+    bool haptic_tried;
+    SDL_Sensor *tilt;
 };
 
 struct RRWindow {
@@ -110,6 +113,8 @@ static void platform_shutdown(RRPlatform *platform)
         SDL_CloseJoystick(platform->virtual_pad);
         SDL_DetachVirtualJoystick(platform->virtual_id);
     }
+    if (platform->haptic) SDL_CloseHaptic(platform->haptic);
+    if (platform->tilt) SDL_CloseSensor(platform->tilt);
     while (platform->windows) {
         RRWindow *window = platform->windows;
         platform->windows = window->next;
@@ -284,6 +289,20 @@ static RRMouseButton button_from_sdl(Uint8 button)
     }
 }
 
+static bool translate_finger(RRPlatform *platform, const SDL_TouchFingerEvent *finger, RREventType type, RREvent *out)
+{
+    int width = 0, height = 0;
+    out->window = lookup_window(platform, finger->windowID);
+    /* Some platforms report touches without a window; rr95 only ever shows one. */
+    if (!out->window) out->window = platform->windows;
+    if (!out->window || !SDL_GetWindowSizeInPixels(out->window->window, &width, &height)) return false;
+    out->type = type;
+    out->data.touch.id = (int64_t)finger->fingerID;
+    out->data.touch.x = finger->x * (float)width;
+    out->data.touch.y = finger->y * (float)height;
+    return true;
+}
+
 static bool translate(RRPlatform *platform, const SDL_Event *event, RREvent *out)
 {
     memset(out, 0, sizeof *out);
@@ -357,7 +376,7 @@ static bool translate(RRPlatform *platform, const SDL_Event *event, RREvent *out
         out->data.key.key = event->key.scancode == SDL_SCANCODE_AC_BACK ? RR_KEY_ESCAPE : (RRKey)event->key.scancode;
         out->data.key.modifiers = modifiers_from_sdl(event->key.mod);
         out->data.key.repeat = event->key.repeat;
-        out->data.key.from_pad = event->key.which == PAD_KEYBOARD_ID;
+        out->data.key.from_pad = event->key.which == PAD_KEYBOARD_ID || event->key.scancode == SDL_SCANCODE_AC_BACK;
         return true;
     case SDL_EVENT_TEXT_INPUT:
         out->type = RR_EVENT_TEXT;
@@ -372,6 +391,7 @@ static bool translate(RRPlatform *platform, const SDL_Event *event, RREvent *out
         out->data.motion.y = event->motion.y;
         out->data.motion.delta_x = event->motion.xrel;
         out->data.motion.delta_y = event->motion.yrel;
+        out->data.motion.from_touch = event->motion.which == SDL_TOUCH_MOUSEID;
         return true;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -381,7 +401,12 @@ static bool translate(RRPlatform *platform, const SDL_Event *event, RREvent *out
         out->data.button.button = button_from_sdl(event->button.button);
         out->data.button.x = event->button.x;
         out->data.button.y = event->button.y;
+        out->data.button.from_touch = event->button.which == SDL_TOUCH_MOUSEID;
         return true;
+    case SDL_EVENT_FINGER_DOWN: return translate_finger(platform, &event->tfinger, RR_EVENT_TOUCH_DOWN, out);
+    case SDL_EVENT_FINGER_MOTION: return translate_finger(platform, &event->tfinger, RR_EVENT_TOUCH_MOVE, out);
+    case SDL_EVENT_FINGER_UP: return translate_finger(platform, &event->tfinger, RR_EVENT_TOUCH_UP, out);
+    case SDL_EVENT_FINGER_CANCELED: return translate_finger(platform, &event->tfinger, RR_EVENT_TOUCH_CANCEL, out);
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
     case SDL_EVENT_GAMEPAD_BUTTON_UP:
         if (event->gbutton.button >= RR_PAD_BUTTON_COUNT) return false;
@@ -568,15 +593,104 @@ static RRStatus pad_state(RRPlatform *platform, RRPadState *out)
     return RR_OK;
 }
 
+static RRStatus device_rumble(RRPlatform *platform, uint16_t strength, uint32_t milliseconds)
+{
+    if (!platform->haptic_tried) {
+        platform->haptic_tried = true;
+        int count = 0;
+        SDL_HapticID *ids = SDL_InitSubSystem(SDL_INIT_HAPTIC) ? SDL_GetHaptics(&count) : NULL;
+        platform->haptic = ids && count > 0 ? SDL_OpenHaptic(ids[0]) : NULL;
+        SDL_free(ids);
+        if (platform->haptic && !SDL_InitHapticRumble(platform->haptic)) {
+            SDL_CloseHaptic(platform->haptic);
+            platform->haptic = NULL;
+        }
+    }
+    if (!platform->haptic) return RR_ERROR_UNSUPPORTED;
+    bool ok = strength && milliseconds
+                  ? SDL_PlayHapticRumble(platform->haptic, (float)strength / 65535, milliseconds)
+                  : SDL_StopHapticRumble(platform->haptic);
+    return ok ? RR_OK : fail(platform, RR_ERROR_BACKEND, "SDL haptic rumble");
+}
+
 static RRStatus pad_rumble(RRPlatform *platform, uint32_t id, uint16_t low, uint16_t high, uint32_t milliseconds)
 {
     if (!platform || !id) return RR_ERROR_ARGUMENT;
+    if (id == RR_DEVICE_RUMBLE_ID) return device_rumble(platform, low > high ? low : high, milliseconds);
     if (!platform->pad || id != (uint32_t)platform->pad_id || !SDL_GamepadConnected(platform->pad))
         return RR_ERROR_NOT_FOUND;
     if (!SDL_GetBooleanProperty(SDL_GetGamepadProperties(platform->pad), SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false))
         return RR_ERROR_UNSUPPORTED;
     return SDL_RumbleGamepad(platform->pad, low, high, milliseconds) ? RR_OK :
         fail(platform, RR_ERROR_BACKEND, "SDL_RumbleGamepad");
+}
+
+static RRStatus touch_screen(RRWindow *window, RRTouchScreen *out)
+{
+    if (!window || !out) return RR_ERROR_ARGUMENT;
+    memset(out, 0, sizeof *out);
+    int width = 0, height = 0, logical_width = 0, logical_height = 0;
+    SDL_Rect safe;
+    if (!SDL_GetWindowSizeInPixels(window->window, &width, &height) ||
+        !SDL_GetWindowSize(window->window, &logical_width, &logical_height) ||
+        !SDL_GetWindowSafeArea(window->window, &safe))
+        return fail(window->platform, RR_ERROR_BACKEND, "touch screen size");
+    float scale_x = logical_width > 0 ? (float)width / (float)logical_width : 1;
+    float scale_y = logical_height > 0 ? (float)height / (float)logical_height : 1;
+    out->width = (float)width;
+    out->height = (float)height;
+    out->inset_left = (float)safe.x * scale_x;
+    out->inset_top = (float)safe.y * scale_y;
+    out->inset_right = (float)(logical_width - safe.x - safe.w) * scale_x;
+    out->inset_bottom = (float)(logical_height - safe.y - safe.h) * scale_y;
+    out->density = SDL_GetWindowDisplayScale(window->window);
+#ifdef __ANDROID__
+    out->available = !SDL_IsTV();
+#else
+    int count = 0;
+    SDL_TouchID *devices = SDL_GetTouchDevices(&count);
+    out->available = devices && count > 0;
+    SDL_free(devices);
+#endif
+    return RR_OK;
+}
+
+static RRStatus tilt_enable(RRPlatform *platform, bool enabled)
+{
+    if (!platform) return RR_ERROR_ARGUMENT;
+    if (!enabled) {
+        if (platform->tilt) SDL_CloseSensor(platform->tilt);
+        platform->tilt = NULL;
+        return RR_OK;
+    }
+    if (platform->tilt) return RR_OK;
+    if (!SDL_InitSubSystem(SDL_INIT_SENSOR)) return fail(platform, RR_ERROR_UNSUPPORTED, "SDL sensors");
+    int count = 0;
+    SDL_SensorID *ids = SDL_GetSensors(&count);
+    for (int i = 0; ids && i < count && !platform->tilt; ++i)
+        if (SDL_GetSensorTypeForID(ids[i]) == SDL_SENSOR_ACCEL) platform->tilt = SDL_OpenSensor(ids[i]);
+    SDL_free(ids);
+    return platform->tilt ? RR_OK : RR_ERROR_UNSUPPORTED;
+}
+
+static RRStatus tilt_read(RRPlatform *platform, float *degrees)
+{
+    if (!platform || !degrees) return RR_ERROR_ARGUMENT;
+    float at_rest[3];
+    if (!platform->tilt) return RR_ERROR_STATE;
+    if (!SDL_GetSensorData(platform->tilt, at_rest, 3)) return fail(platform, RR_ERROR_BACKEND, "SDL_GetSensorData");
+    /* The sensor's axes belong to the device: x to its right and y up in its natural orientation. */
+    float right = at_rest[0], up = at_rest[1];
+    switch (SDL_GetCurrentDisplayOrientation(SDL_GetPrimaryDisplay())) {
+    case SDL_ORIENTATION_LANDSCAPE: right = -at_rest[1]; up = at_rest[0]; break;
+    case SDL_ORIENTATION_LANDSCAPE_FLIPPED: right = at_rest[1]; up = -at_rest[0]; break;
+    case SDL_ORIENTATION_PORTRAIT_FLIPPED: right = -at_rest[0]; up = -at_rest[1]; break;
+    default: break;
+    }
+    /* Measured against the whole of gravity, so leaning the screen back does not steer. */
+    float level = SDL_sqrtf(up * up + at_rest[2] * at_rest[2]);
+    *degrees = SDL_atan2f(-right, level) * 180 / SDL_PI_F;
+    return RR_OK;
 }
 
 static SDL_DisplayID display_at(uint32_t monitor)
@@ -832,7 +946,7 @@ static const RRPlatformApi api = {
     show_error, executable_directory, data_directory, pad_state,
     display_count, display_info, window_configure, window_query,
     window_is_maximized, window_set_maximized, window_get_placement, window_set_placement, window_show,
-    image_load_rgba, image_free, true, pad_rumble,
+    image_load_rgba, image_free, true, pad_rumble, touch_screen, tilt_enable, tilt_read,
 };
 
 const RRPlatformApi *rr_platform_sdl3(void)

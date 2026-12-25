@@ -324,6 +324,7 @@ static void test_friendly_round_trip(const char *directory)
         mixer[i] = (uint8_t)(i * 7);
     }
     static const uint8_t mystery[3] = {0xde, 0xad, 0x00};
+    static const uint8_t touch_layout[48] = {0x10, 0xff, 0x20, 0x01};
     const GameValue values[] = {
         {"Path", RR_SETTING_STRING, game_path, sizeof game_path},
         {"HiRes", RR_SETTING_BINARY, &one, 1},
@@ -452,6 +453,14 @@ static void test_friendly_round_trip(const char *directory)
         {"ChatF7", RR_SETTING_STRING, plain, sizeof plain},
         {"ChatF8", RR_SETTING_STRING, plain, sizeof plain},
         {"Controls", RR_SETTING_BINARY, controls, sizeof controls},
+        {"RR95TouchControls", RR_SETTING_UINT32, video, 4},
+        {"RR95TouchSteering", RR_SETTING_UINT32, (uint8_t[]){2, 0, 0, 0}, 4},
+        {"RR95TouchSensitivity", RR_SETTING_UINT32, (uint8_t[]){125, 0, 0, 0}, 4},
+        {"RR95TouchAutoGas", RR_SETTING_BINARY, &one, 1},
+        {"RR95TouchSize", RR_SETTING_UINT32, (uint8_t[]){110, 0, 0, 0}, 4},
+        {"RR95TouchOpacity", RR_SETTING_UINT32, (uint8_t[]){70, 0, 0, 0}, 4},
+        {"RR95TouchLeftHanded", RR_SETTING_BINARY, &zero, 1},
+        {"RR95TouchLayout", RR_SETTING_BINARY, touch_layout, sizeof touch_layout},
         {"RR95ClassicControls", RR_SETTING_BINARY, (uint8_t[]){1,3,0x28,5,4,8,7,2,0,0x26,6}, 11},
         {"RR95MusicControls", RR_SETTING_BINARY, (uint8_t[]){0x86,10,10}, 3},
         {"RR95TauntControls", RR_SETTING_BINARY, (uint8_t[]){0x74,9,9,1}, 4},
@@ -711,6 +720,9 @@ static void test_comment_preservation(const char *directory)
         "[Language]\n"
         "; Automatic follows the system language, with English as the fallback.\n"
         "\n"
+        "[Touch]\n"
+        "; On-screen controls. The game sets these under Controls on its pause screen.\n"
+        "\n"
         "[Saved by the game, do not edit]\n"
         "; Control bindings, mixer levels and anything rr95 has no name for yet.\n";
     char *text = read_text(path);
@@ -909,6 +921,9 @@ static void test_first_run_file(const char *directory)
         "\n"
         "[Features]\n"
         "; Optional rr95 features. Turn a switch off to restore the original behavior.\n"
+        "\n"
+        "[Touch]\n"
+        "; On-screen controls. The game sets these under Controls on its pause screen.\n"
         "\n"
         "[Saved by the game, do not edit]\n"
         "; Control bindings, mixer levels and anything rr95 has no name for yet.\n";

@@ -53,6 +53,17 @@ typedef struct RRDisplayInfo {
     bool primary;
 } RRDisplayInfo;
 
+/* How a touch screen's controls should fit the window, in output pixels. */
+typedef struct RRTouchScreen {
+    float width, height;
+    float inset_left, inset_top, inset_right, inset_bottom; /* Camera cutouts and system bars. */
+    float density; /* Pixels per 1/160 inch, or 0 when the platform cannot tell. */
+    bool available; /* A touch screen is attached. */
+} RRTouchScreen;
+
+/* The pad id that rumbles the device itself, for on-screen controls. */
+#define RR_DEVICE_RUMBLE_ID 0xffffffffu
+
 typedef enum RREventType {
     RR_EVENT_NONE = 0,
     RR_EVENT_QUIT,
@@ -68,7 +79,11 @@ typedef enum RREventType {
     RR_EVENT_MOUSE_DOWN,
     RR_EVENT_MOUSE_UP,
     RR_EVENT_MOUSE_WHEEL,
-    RR_EVENT_PAD_INPUT
+    RR_EVENT_PAD_INPUT,
+    RR_EVENT_TOUCH_DOWN,
+    RR_EVENT_TOUCH_MOVE,
+    RR_EVENT_TOUCH_UP,
+    RR_EVENT_TOUCH_CANCEL
 } RREventType;
 
 typedef enum RRMouseButton {
@@ -87,11 +102,14 @@ typedef struct RREvent {
         struct { uint32_t width, height; } resize;
         struct { RRKey key; uint32_t modifiers; bool repeat, from_pad; } key;
         struct { const char *utf8; } text;
-        struct { float x, y, delta_x, delta_y; } motion;
-        struct { RRMouseButton button; float x, y; } button;
+        /* from_touch marks the click a finger also makes; its RR_EVENT_TOUCH event follows it. */
+        struct { float x, y, delta_x, delta_y; bool from_touch; } motion;
+        struct { RRMouseButton button; float x, y; bool from_touch; } button;
         struct { float x, y; } wheel;
         /* Positional RRPadAxis/RRPadButton index, with an axis value or button 0/1. */
         struct { uint32_t id, index; int16_t value; bool axis; } pad;
+        /* One finger, in output pixels from the window's top left. */
+        struct { int64_t id; float x, y; } touch;
     } data;
 } RREvent;
 
@@ -145,6 +163,11 @@ typedef struct RRPlatformApi {
     bool pad_input_events;
     /* Rumble the selected controller only; a changed/disconnected id is refused. Zero stops both motors. */
     RRStatus (*pad_rumble)(RRPlatform *, uint32_t id, uint16_t low, uint16_t high, uint32_t milliseconds);
+    RRStatus (*touch_screen)(RRWindow *, RRTouchScreen *out);
+    /* Turns the device's accelerometer on or off; the first use may fail with RR_ERROR_UNSUPPORTED. */
+    RRStatus (*tilt_enable)(RRPlatform *, bool enabled);
+    /* How far the screen is turned clockwise from level, in degrees. */
+    RRStatus (*tilt_read)(RRPlatform *, float *degrees);
 } RRPlatformApi;
 
 #ifdef __cplusplus

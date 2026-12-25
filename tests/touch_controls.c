@@ -1,0 +1,326 @@
+/* The on-screen controls between SDL's screen and the game's input bits. The last argument keeps the pictures. */
+#include "../src/features/touch_controls.h"
+#include "../src/features/taunt.h"
+#include "../src/features/vibration.h"
+#include "../src/app/display_strings.h"
+#include "../src/compat/race_state.h"
+#include "../src/compat/touch_bridge.h"
+#include "../src/platform/sdl3/platform_sdl3.h"
+#include "../src/settings/settings_schema.h"
+#include "../src/shim/input_source.h"
+#include "../src/shim/shim.h"
+#include "../src/touch/touch_core.h"
+#include "RACEINPUT.H"
+#include "RACERFLOW.H"
+#include "RACERCONTROL.H"
+#include "RACERMOUNT.H"
+#include "MENUINPUT.H"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define CHECK(x) do { if (!(x)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #x); ++failures; } } while (0)
+enum { THROTTLE = 1, BRAKE = 2, LEFT = 4, LEAN_LEFT_BIT = 8, NITRO_BIT = 16, SWING_BIT = 32, RIGHT = 512, WIDTH = 2340, HEIGHT = 1080 };
+
+ShimState g_shim;
+static struct Racer player;
+struct Racer *g_pPlayerRacer = &player;
+DWORD g_dwRaceLoopActive, g_dwGameMode = 1;
+BYTE g_bGamePaused, g_bDemoMode, g_bRaceOver;
+int g_nCountdownRemaining, g_nGameRaceState = 1, g_nJoySteerAxis, g_nJoyThrottleAxis = 32;
+int g_anNitroParams[6] = {0, 0, 0, 3, 0, 0}, g_nNitroCharge = 25600;
+int g_dwCurrentScreen = 18;
+HWND g_dwMainWindow = (HWND)(uintptr_t)5;
+static uint64_t clock_ms = 1000;
+static int failures, ticks_felt, posted_key;
+static bool vibration, video, dirty;
+static RRTouchScreen glass = {WIDTH, HEIGHT, 96, 0, 0, 0, 2.6f, true};
+static RRSurface *frame;
+
+void shim_log(const char *format, ...) { (void)format; }
+void shim_trace(const char *format, ...) { (void)format; }
+void shim_mark_display_dirty(void) { dirty = true; }
+bool shim_mci_clip_playing(void) { return video; }
+BOOL shim_window_post(HWND window, UINT message, WPARAM key, LPARAM data)
+{
+    CHECK(window == g_dwMainWindow && message == WM_KEYUP && data);
+    posted_key = (int)key;
+    return TRUE;
+}
+int rr95_race_pause_holds_message(void) { return 0; }
+void rr95_vibration_tick(void) { ++ticks_felt; }
+bool rr95_vibration_enabled(void) { return vibration; }
+bool rr95_vibration_select(bool on) { vibration = on; return true; }
+static uint64_t fake_ticks(RRPlatform *platform) { (void)platform; return clock_ms; }
+static RRStatus fake_screen(RRWindow *window, RRTouchScreen *out) { (void)window; *out = glass; return RR_OK; }
+static float tilt;
+static RRStatus fake_tilt(RRPlatform *platform, float *out) { (void)platform; *out = tilt; return RR_OK; }
+static RRStatus fake_tilt_enable(RRPlatform *platform, bool on) { (void)platform; (void)on; return RR_OK; }
+
+static void finger(RREventType type, int id, float x, float y)
+{
+    RREvent event = {0};
+    event.type = type;
+    event.data.touch.id = id;
+    event.data.touch.x = x * WIDTH;
+    event.data.touch.y = y * HEIGHT;
+    CHECK(rr95_touch_event(&event));
+}
+
+static bool mouse(RREventType type, float x, float y)
+{
+    RREvent event = {0};
+    event.type = type;
+    event.data.button.button = RR_MOUSE_LEFT;
+    event.data.button.x = x * WIDTH;
+    event.data.button.y = y * HEIGHT;
+    event.data.button.from_touch = true;
+    return rr95_touch_event(&event);
+}
+
+static void tap(float x, float y)
+{
+    finger(RR_EVENT_TOUCH_DOWN, 90, x, y);
+    clock_ms += 30;
+    finger(RR_EVENT_TOUCH_UP, 90, x, y);
+    clock_ms += 300;
+    rr95_touch_pump();
+}
+
+static void show(const char *name)
+{
+    (void)name;
+    rr95_touch_pump();
+    CHECK(g_shim.renderer_api->present(g_shim.renderer, frame) == RR_OK);
+}
+
+static void paint_frame(void)
+{
+    RRSurfaceMap map;
+    CHECK(g_shim.renderer_api->surface_map(frame, RR_MAP_WRITE, &map) == RR_OK);
+    for (uint32_t y = 0; y < 480; ++y)
+        for (uint32_t x = 0; x < 640; ++x) {
+            uint32_t color = y < 200 ? 0x5a9ad8 - y / 4 : 0x3e6b2e;
+            int middle = (int)x - 320, half = ((int)y - 190) * 3 / 2;
+            if (y >= 200 && middle > -half && middle < half) color = abs(middle) < half / 40 + 1 && y / 12 % 2 ? 0xe0d060 : 0x56565c;
+            ((uint32_t *)((uint8_t *)map.pixels + y * map.pitch_bytes))[x] = color;
+        }
+    CHECK(g_shim.renderer_api->surface_unmap(frame) == RR_OK);
+}
+
+static uint32_t number_of(RRSettings *settings, const char *name)
+{
+    RRSettingsKey *key = NULL;
+    uint32_t value = 999;
+    size_t size = sizeof value;
+    RRSettingType type = RR_SETTING_UINT32;
+    if (rr_settings_open_key(settings, RR_SCHEMA_KEY, false, &key) != RR_OK) return 999;
+    if (rr_settings_get(key, name, &type, &value, &size) != RR_OK) value = 999;
+    rr_settings_close_key(key);
+    return value;
+}
+
+static void test_race(void)
+{
+    g_dwRaceLoopActive = 1;
+    player.nMountState = BIKE_MOUNTED;
+    player.nSpeed = 40000;
+    show("race");
+    CHECK(rr95_touch_poll(0) == 0 && g_nJoyThrottleAxis == 32);
+    /* The gas button, bottom right. */
+    finger(RR_EVENT_TOUCH_DOWN, 1, 0.915f, 0.80f);
+    CHECK(rr95_touch_poll(0) == THROTTLE && g_nJoyThrottleAxis == 0 && ticks_felt == 1);
+    CHECK(!g_shim.renderer || rr_input_source_touch());
+    /* The stick follows the thumb: half way right, then hard left into a lean. */
+    finger(RR_EVENT_TOUCH_DOWN, 2, 0.16f, 0.72f);
+    finger(RR_EVENT_TOUCH_MOVE, 2, 0.185f, 0.72f);
+    uint32_t input = rr95_touch_poll(0);
+    CHECK((input & (RIGHT | LEFT | THROTTLE)) == (RIGHT | THROTTLE) && g_nJoySteerAxis > 0 && g_nJoySteerAxis < 32);
+    show("ride");
+    finger(RR_EVENT_TOUCH_MOVE, 2, 0.08f, 0.72f);
+    input = rr95_touch_poll(0);
+    CHECK((input & (RIGHT | LEFT | LEAN_LEFT_BIT)) == (LEFT | LEAN_LEFT_BIT) && g_nJoySteerAxis == 0);
+    /* Sliding from the gas onto the punch button keeps the throttle open. */
+    finger(RR_EVENT_TOUCH_MOVE, 1, 0.80f, 0.68f);
+    input = rr95_touch_poll(0);
+    CHECK((input & (THROTTLE | SWING_BIT)) == (THROTTLE | SWING_BIT));
+    show("fight");
+    finger(RR_EVENT_TOUCH_UP, 1, 0.80f, 0.68f);
+    finger(RR_EVENT_TOUCH_UP, 2, 0.08f, 0.72f);
+    clock_ms += 1000;
+    CHECK(rr95_touch_poll(0) == 0);
+    CHECK(rr95_touch_poll(BRAKE) == BRAKE); /* The keyboard still works beside it. */
+    /* A finger that belongs to the controls never clicks in the game. */
+    CHECK(mouse(RR_EVENT_MOUSE_DOWN, 0.915f, 0.80f) && mouse(RR_EVENT_MOUSE_UP, 0.915f, 0.80f));
+    /* On foot. */
+    player.nMountState = BIKE_MOUNTED + 1;
+    finger(RR_EVENT_TOUCH_DOWN, 2, 0.16f, 0.72f);
+    finger(RR_EVENT_TOUCH_MOVE, 2, 0.16f, 0.50f);
+    CHECK(rr95_touch_poll(0) & RIDER_WALK_FORWARD);
+    show("walk");
+    finger(RR_EVENT_TOUCH_UP, 2, 0.16f, 0.50f);
+    player.nMountState = BIKE_MOUNTED;
+}
+
+static void test_pause_and_panel(RRSettings *settings)
+{
+    clock_ms += 1000;
+    rr95_touch_pump();
+    posted_key = 0;
+    tap(0.9615f, 0.08f);
+    CHECK(posted_key == VK_ESCAPE);
+    g_bGamePaused = 1;
+    show("paused");
+    posted_key = 0;
+    tap(0.5f, 0.80f); /* Controls */
+    CHECK(!posted_key);
+    show("panel");
+    /* The steering row's third choice, then a drag along the sensitivity slider. */
+    uint32_t before = number_of(settings, "RR95TouchSteering");
+    CHECK(before == RR_TOUCH_STEER_STICK);
+    tap(0.715f, 0.172f);
+    finger(RR_EVENT_TOUCH_DOWN, 5, 0.55f, 0.274f);
+    finger(RR_EVENT_TOUCH_MOVE, 5, 0.74f, 0.274f);
+    finger(RR_EVENT_TOUCH_UP, 5, 0.74f, 0.274f);
+    tap(0.737f, 0.376f); /* Automatic gas */
+    tap(0.737f, 0.682f); /* Vibration */
+    show("panel-changed");
+    CHECK(vibration);
+    g_bGamePaused = 0;
+    tap(0.02f, 0.95f); /* Outside: closes and saves. */
+    CHECK(rr95_touch_poll(0) & THROTTLE);
+    finger(RR_EVENT_TOUCH_DOWN, 4, 0.756f, 0.88f);
+    CHECK((rr95_touch_poll(0) & (THROTTLE | BRAKE)) == BRAKE);
+    finger(RR_EVENT_TOUCH_UP, 4, 0.756f, 0.88f);
+    show("auto-gas");
+    g_bGamePaused = 1;
+    clock_ms += 400;
+    rr95_touch_pump();
+    tap(0.5f, 0.80f);
+    tap(0.737f, 0.376f);
+    tap(0.02f, 0.95f);
+    CHECK(number_of(settings, "RR95TouchSteering") == RR_TOUCH_STEER_TILT);
+    CHECK(number_of(settings, "RR95TouchSensitivity") == 200);
+    show("paused-again");
+    /* Moving buttons. */
+    tap(0.5f, 0.80f);
+    tap(0.34f, 0.908f);
+    show("edit");
+    finger(RR_EVENT_TOUCH_DOWN, 6, 0.915f, 0.80f);
+    finger(RR_EVENT_TOUCH_MOVE, 6, 0.80f, 0.45f);
+    show("edit-moved");
+    finger(RR_EVENT_TOUCH_UP, 6, 0.80f, 0.45f);
+    RREvent back = {.type = RR_EVENT_KEY_DOWN};
+    back.data.key.key = RR_KEY_ESCAPE;
+    back.data.key.from_pad = true;
+    CHECK(rr95_touch_event(&back)); /* Android's Back closes the editor, not the race. */
+    back.type = RR_EVENT_KEY_UP;
+    CHECK(rr95_touch_event(&back) && !rr95_touch_event(&back));
+    RRSettingsKey *key = NULL;
+    uint8_t layout[RR_TOUCH_MOVABLE * 4] = {0};
+    size_t size = sizeof layout;
+    RRSettingType type = RR_SETTING_BINARY;
+    CHECK(rr_settings_open_key(settings, RR_SCHEMA_KEY, false, &key) == RR_OK);
+    CHECK(rr_settings_get(key, "RR95TouchLayout", &type, layout, &size) == RR_OK && size == sizeof layout);
+    rr_settings_close_key(key);
+    CHECK(layout[RR_TOUCH_GAS * 4] || layout[RR_TOUCH_GAS * 4 + 1]);
+    g_bGamePaused = 0;
+    /* Tilting steers, with no thumb down. */
+    tilt = 60;
+    rr95_touch_poll(0);
+    clock_ms += 400;
+    uint32_t input = rr95_touch_poll(0);
+    CHECK((input & RIGHT) && g_nJoySteerAxis == RR_TOUCH_FULL_STEER);
+    tilt = 0;
+    show("tilt");
+}
+
+static void test_other_input(void)
+{
+    /* A controller puts the controls away; the next touch brings them back. */
+    RREvent pad = {.type = RR_EVENT_PAD_INPUT};
+    pad.data.pad.value = 1;
+    CHECK(!rr95_touch_event(&pad));
+    CHECK(rr95_touch_poll(0) == 0);
+    show("controller");
+    CHECK(!mouse(RR_EVENT_MOUSE_DOWN, 0.5f, 0.3f));
+    finger(RR_EVENT_TOUCH_DOWN, 7, 0.5f, 0.3f);
+    CHECK(rr_input_source_touch());
+    finger(RR_EVENT_TOUCH_UP, 7, 0.5f, 0.3f);
+    /* A video or the credits belong to the game. */
+    video = true;
+    CHECK(!mouse(RR_EVENT_MOUSE_DOWN, 0.915f, 0.80f));
+    show("video");
+    video = false;
+}
+
+static void test_menus_and_languages(void)
+{
+    static const uint32_t locales[] = {0x409, 0x407, 0x40c, 0x410, 0x40a, 0x40b};
+    g_dwRaceLoopActive = 0;
+    show("menu");
+    CHECK(!mouse(RR_EVENT_MOUSE_DOWN, 0.5f, 0.5f));
+    CHECK(!mouse(RR_EVENT_MOUSE_UP, 0.5f, 0.5f));
+    g_dwRaceLoopActive = 1;
+    for (int i = 0; i < 6; ++i) {
+        rr95_display_locale_loaded(locales[i], (void *)(uintptr_t)1);
+        for (int text = 0; text < RR_TOUCH_TEXTS; ++text) {
+            const char *words = rr95_touch_text((RRTouchText)text);
+            CHECK(*words && !strchr(words, '?'));
+        }
+        show("language-race");
+        g_bGamePaused = 1;
+        clock_ms += 400;
+        show("language-paused");
+        tap(0.5f, 0.80f);
+        show("language-panel");
+        tap(0.02f, 0.95f);
+        g_bGamePaused = 0;
+        clock_ms += 400;
+    }
+}
+
+int main(int argc, char **argv)
+{
+    if (argc < 2) return 2;
+    remove(argv[1]);
+    RRPlatformApi platform_api = *rr_platform_sdl3();
+    platform_api.ticks_ms = fake_ticks;
+    platform_api.touch_screen = fake_screen;
+    platform_api.tilt_read = fake_tilt;
+    platform_api.tilt_enable = fake_tilt_enable;
+    g_shim.platform_api = &platform_api;
+    g_shim.renderer_api = rr_renderer_sdl3();
+    RRSettings *settings = NULL;
+    CHECK(rr_settings_open(argv[1], &settings) == RR_OK);
+    RRPlatformDesc platform_desc = {"data"};
+    CHECK(platform_api.initialize(&platform_desc, &g_shim.platform) == RR_OK);
+    RRWindowDesc desc = {"touch", WIDTH, HEIGHT, 0};
+    CHECK(platform_api.window_create(g_shim.platform, &desc, &g_shim.window) == RR_OK);
+    RRRenderMode mode = {640, 480, RR_PIXEL_XRGB8888};
+    CHECK(g_shim.renderer_api->initialize(g_shim.window, &mode, &g_shim.renderer) == RR_OK);
+    RRSurfaceDesc surface = {640, 480, RR_PIXEL_XRGB8888};
+    CHECK(g_shim.renderer_api->surface_create(g_shim.renderer, &surface, &frame) == RR_OK);
+    if (failures) return 1;
+    paint_frame();
+    if (argc > 2) CHECK(rr_renderer_sdl3_set_capture(g_shim.renderer, argv[2], 100) == RR_OK);
+    CHECK(rr95_touch_startup(settings));
+    /* On a PC nothing shows until the screen is touched. */
+    finger(RR_EVENT_TOUCH_DOWN, 1, 0.5f, 0.5f);
+    finger(RR_EVENT_TOUCH_UP, 1, 0.5f, 0.5f);
+    test_race();
+    test_pause_and_panel(settings);
+    test_other_input();
+    test_menus_and_languages();
+    CHECK(dirty);
+    rr95_touch_shutdown();
+    CHECK(g_shim.renderer_api->surface_destroy(frame) == RR_OK);
+    g_shim.renderer_api->shutdown(g_shim.renderer);
+    platform_api.window_destroy(g_shim.window);
+    platform_api.shutdown(g_shim.platform);
+    CHECK(rr_settings_close(settings) == RR_OK);
+    if (failures) fprintf(stderr, "%d touch control checks failed\n", failures);
+    else puts("Touch steering, gas and fighting, the pause buttons, the options panel, moving buttons and every language passed.");
+    return failures != 0;
+}

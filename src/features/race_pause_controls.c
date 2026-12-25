@@ -410,6 +410,7 @@ bool rr95_race_pause_draw(void *context, const RECT *area, unsigned format, uint
     DrawTextA(dc, g_szHudRaceMessage, -1, &measured, format | DT_CALCRECT);
     warning_rect.bottom = measured.bottom;
     DrawTextShadow(dc, g_szHudRaceMessage, &warning_rect, format, color);
+    if (rr_input_source_touch()) return true; /* Resume and Quit are buttons on the screen. */
     SIZE metrics = {0};
     GetTextExtentPoint32A(dc, "M", 1, &metrics);
     int height = metrics.cy > 0 ? metrics.cy : 16;

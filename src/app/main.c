@@ -38,6 +38,7 @@ __attribute__((visibility("default"))) int main(int argc, char **argv);
 #include "../features/cd_player.h"
 #include "../features/course_map.h"
 #include "../features/taunt.h"
+#include "../features/touch_controls.h"
 #include "../features/race_pause_controls.h"
 #include "../features/native_120hz.h"
 #include "../features/background_play.h"
@@ -101,6 +102,8 @@ static void usage(void)
           "                           (debug; a b x y lb rb lt rt back start ls rs, dpad-up,\n"
           "                           dpad-down, dpad-left, dpad-right, or an axis lx, ly, rx\n"
           "                           or ry with a value, as lx@-32768)\n"
+          "  --touch <ms>:<x>,<y>:<n>  touch the screen for n milliseconds (debug); x and y\n"
+          "                           run from 0 to 1000 across the screen, and x,y>x,y drags\n"
           "  --audio-tap <file.wav>   write the mixed SDL3 audio output to a WAV file and log\n"
           "                           its peak and RMS level each second (debug)\n"
           "  --trace                 log every window, registry and surface call (debug)\n"
@@ -379,6 +382,7 @@ static void controller_focus(bool focused)
     rr95_race_pause_pad_focus(pad);
     rr95_native120_focus(pad);
     rr95_background_play_focus(focused);
+    rr95_touch_focus(focused);
 }
 
 int main(int argc, char **argv)
@@ -461,6 +465,11 @@ int main(int argc, char **argv)
             }
             ++config.pad_press_count;
             config.virtual_pad = true;
+        } else if (!strcmp(arg, "--touch") && has_value) {
+            if (!rr95_touch_add_press(argv[++i])) {
+                usage();
+                return 2;
+            }
         } else if (!strcmp(arg, "--focus") && has_value) {
             if (config.focus_change_count == SHIM_MAX_FOCUS_CHANGES ||
                 !parse_focus_event(argv[++i], &config.focus_changes[config.focus_change_count])) {
@@ -660,6 +669,9 @@ int main(int argc, char **argv)
     }
     rr_ach_set_test(achievements_test, autopilot || pad_autopilot || no_cops || config.race_speed > 1);
     rr95_achievements_runtime_startup();
+    if (!rr95_touch_startup(g_shim.settings)) shim_log("cannot load touch control settings");
+    g_shim.touch_hook = rr95_touch_event;
+    g_shim.touch_pump_hook = rr95_touch_pump;
     if (config.capture_directory) {
         CreateDirectoryA(config.capture_directory, NULL);
         g_shim.renderer_ready = capture_ready;

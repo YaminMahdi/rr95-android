@@ -152,6 +152,9 @@ typedef struct ShimState {
     bool has_saved_placement;
     void (*window_hook)(bool closing);
     bool (*event_hook)(const RREvent *event);
+    /* On-screen controls: true when the event was theirs. */
+    bool (*touch_hook)(const RREvent *event);
+    void (*touch_pump_hook)(void);
     BOOL (*file_dialog_hook)(void *dialog, bool save);
     int (*message_hook)(const char *caption, const char *text, UINT type);
     void (*layer_hook)(const RRRect *rect, RRPresentation *presentation);

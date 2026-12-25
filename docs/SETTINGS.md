@@ -181,9 +181,23 @@ These settings control the features rr95 adds to the original game.
 | `city_pedestrian_fix` | `true`, `false` | `true` | Show pedestrians whose original animation was invisible in The City. Collisions and voices are unchanged. |
 | `menu_navigation` | `true`, `false` | `false` | Left and Right walk every menu button and wrap around, with a steady repeat. |
 | `ps1_controls` | `true`, `false` | `false` | Classic controls, a PlayStation-style layout. Restroom > Configure Input > Classic controls. |
-| `vibration` | `true`, `false` | `false` | Vibrates only while you play with the controller, even if you switch mid-race. Restroom > Configure Input > Vibration. |
+| `vibration` | `true`, `false` | `false` (`true` on Android) | Vibrates only while you play with the controller, even if you switch mid-race. With on-screen controls the device itself vibrates. Restroom > Configure Input > Vibration. |
 | `taunt_angers_riders` | `true`, `false` | `true` | Taunting increases a nearby computer rider's grudge against you. |
 | `odometer` | `ridden`, `remaining` | `ridden` | What the race dashboard counts: the distance ridden, or the distance remaining to the finish. Options > Gameplay > Odometer. |
+
+## [Touch]
+
+On-screen controls for touch screens. Change them in the game under Controls on the pause screen.
+
+| Setting | Values | Default | What it does |
+|---|---|---|---|
+| `touch_controls` | `auto`, `on`, `off` | `auto` | `auto` shows the controls once you touch the screen, and puts them away while you use a keyboard or a controller. |
+| `steering` | `stick`, `buttons`, `tilt` | `stick` | Steer with a thumb stick that appears where you touch, with two arrows, or by tilting the device. |
+| `sensitivity` | 50 to 200 | 100 | How little the stick or the tilt has to move for a full turn, in percent. |
+| `auto_gas` | `true`, `false` | `false` | Hold the throttle open except while you brake. |
+| `button_size` | 60 to 160 | 100 | Size of the controls, in percent. |
+| `opacity` | 10 to 100 | 55 | How solid the controls look, in percent. |
+| `left_handed` | `true`, `false` | `false` | Put the steering on the right and the buttons on the left. |
 
 ## [Saved by the game, do not edit]
 
@@ -193,6 +207,7 @@ These settings control the features rr95 adds to the original game.
 | `classic_controls` | Eleven hex bytes | `01 03 28 05 04 08 07 02 00 26 06` | Classic controller bindings, kept apart from the standard ones. |
 | `music_controls` | Three hex bytes | `86 0a 0a` | The first byte is the CD key (Del); the next two are the standard and Classic controller buttons (Start). Set them in Options > Audio > CD Player > CD Button. Rebinding Dismount leaves the CD key alone. Configure Input > Keyboard Defaults restores Del. |
 | `taunt_controls` | Four hex bytes | `74 09 09 01` | Taunt bindings. The defaults are T on the keyboard and Select/Back on either controller layout. Restroom > Configure Input. |
+| `touch_layout` | 48 hex bytes | Not set | Where you moved the on-screen controls. Move Buttons, on the Controls panel. |
 | `mixer` | Hex bytes | The game's defaults | Sound Mix levels of the original channels. The old Interface Volume channel is kept at 100 and unmuted. |
 | `last_dialed`, `last_ipx_host` | Text, up to 15 characters | Not set | The last number dialed and the last IPX host, from the original network screens. |
 

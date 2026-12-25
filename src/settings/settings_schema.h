@@ -32,7 +32,7 @@ typedef struct RRSchemaField {
     const char *note;
 } RRSchemaField;
 
-enum { RR_SCHEMA_SOUND = 6, RR_SCHEMA_LANGUAGE = 7, RR_SCHEMA_FEATURES = 8, RR_SCHEMA_SAVED = 9 };
+enum { RR_SCHEMA_SOUND = 6, RR_SCHEMA_LANGUAGE = 7, RR_SCHEMA_FEATURES = 8, RR_SCHEMA_TOUCH = 9, RR_SCHEMA_SAVED = 10 };
 
 extern const char *const rr_schema_header[];
 extern const RRSchemaSection rr_schema_sections[];

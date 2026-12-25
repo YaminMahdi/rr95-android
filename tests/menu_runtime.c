@@ -1106,9 +1106,9 @@ static void test_gamepad_glyphs(void)
 
 static int mixer_event_index, mixer_captured_calls;
 static const RREvent mixer_events[] = {
-    {.type = RR_EVENT_MOUSE_DOWN, .data.button = {RR_MOUSE_LEFT, 1392, 468}},
-    {.type = RR_EVENT_MOUSE_MOVE, .data.motion = {1640, 1000, 0, 0}},
-    {.type = RR_EVENT_MOUSE_UP, .data.button = {RR_MOUSE_LEFT, 1392, 1000}}
+    {.type = RR_EVENT_MOUSE_DOWN, .data.button = {RR_MOUSE_LEFT, 1392, 468, false}},
+    {.type = RR_EVENT_MOUSE_MOVE, .data.motion = {1640, 1000, 0, 0, false}},
+    {.type = RR_EVENT_MOUSE_UP, .data.button = {RR_MOUSE_LEFT, 1392, 1000, false}}
 };
 
 static RRStatus mixer_poll_event(RRPlatform *platform, RREvent *out, bool *has_event)

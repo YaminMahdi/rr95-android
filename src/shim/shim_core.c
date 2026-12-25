@@ -44,6 +44,7 @@
 #include "../features/fast_midi_changes.h"
 #include "../features/skip_music_silence.h"
 #include "../features/taunt.h"
+#include "../features/touch_controls.h"
 #include "../features/race_pause_controls.h"
 #include "../features/sound_mix.h"
 #include "../features/background_audio.h"
@@ -537,6 +538,7 @@ void shim_shutdown(void)
     rr95_race_pause_shutdown();
     rr95_ps1_controls_shutdown();
     rr95_gamepad_glyphs_shutdown();
+    rr95_touch_shutdown();
     rr95_vibration_shutdown();
     rr95_cd_player_shutdown();
     rr95_taunt_shutdown();
