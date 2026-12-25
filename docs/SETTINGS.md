@@ -27,7 +27,7 @@ the last column shows where. Open **Options** from the **Restroom**.
 | Setting | Values | Default | What it does |
 |---|---|---|---|
 | `high_res_races` | `true`, `false` | `true` | Use the selected high-resolution mode or the original 320x240 race. Options > Display > Race Resolution. |
-| `race_height` | `480p`, `540p`, `720p`, `1080p` | `480p` | High-resolution race picture. The extended modes are 720x540, 960x720, and 1440x1080 at 4:3, or 960x540, 1280x720, and 1920x1080 at 16:9 with Widescreen on. Extended modes do not use an inset. |
+| `race_height` | `480p`, `540p`, `720p`, `1080p` | `480p` (`720p` on fast Android devices) | High-resolution race picture. The extended modes are 720x540, 960x720, and 1440x1080 at 4:3, or 960x540, 1280x720, and 1920x1080 at 16:9 with Widescreen on. Extended modes do not use an inset. |
 | `window_mode` | `windowed`, `borderless` | `borderless` | A window, or borderless fullscreen. Options > Display > Window. |
 | `window_width`, `window_height` | `320` to `16384`, `240` to `16384` | `1280` and `960`, or the largest whole multiple of 640x480 that fits the screen | The window's inside size, without its frame. Options > Display > Window, or resize the window. |
 | `window_x`, `window_y` | `-32768` to `32767` | Not set | Where the window was left on the desktop. Saved by the game. |
@@ -36,7 +36,7 @@ the last column shows where. Open **Options** from the **Restroom**.
 | `frame_limit` | `30`, `60`, `120` | `120` | Frame rate in local races. `30` and `60` keep the original 60 Hz simulation; `120` runs it at 120 Hz. Options > Display > FPS Limit. |
 | `vsync` | `true`, `false` | `true` | Wait for the monitor before showing each frame, so pictures never tear. |
 | `integer_scaling` | `true`, `false` | `false` | Scale by whole pixels instead of filling the window. Options > Display > Scaling. |
-| `race_picture` | `crisp`, `smooth` | `crisp` | `smooth` blends pixels when the race picture is enlarged. Options > Display > Race Picture > Filter. |
+| `race_picture` | `crisp`, `smooth` | `crisp` (`smooth` on Android) | `smooth` blends pixels when the race picture is enlarged. Options > Display > Race Picture > Filter. |
 | `widescreen` | `true`, `false` | `true` | Races take the window's shape and menus fill the window. Off keeps 4:3. Options > Display > Widescreen. |
 | `clouds` | `original`, `moving`, `3do` | `moving` | The painted PC sky, drifting clouds made from the PC's unused cloud pictures, or the 3DO's own clouds. Options > Display > Sky And Clouds. |
 | `sky` | `flat`, `saturn` | `flat` | The PC sky, or a smooth gradient like the Saturn version's. Options > Display > Sky And Clouds. |

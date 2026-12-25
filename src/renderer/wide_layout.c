@@ -49,6 +49,15 @@ RRLayoutRect rr_wide_fit(uint32_t output_width, uint32_t output_height, uint32_t
     return centered(output_width, output_height, fitted ? fitted : 1, output_height);
 }
 
+RRLayoutRect rr_wide_snap(RRLayoutRect fit, uint32_t output_width, uint32_t output_height)
+{
+    int64_t across = (int64_t)output_width - fit.width, down = (int64_t)output_height - fit.height;
+    if (fit.width <= 0 || fit.height <= 0 || across < 0 || down < 0 || across * 100 > output_width ||
+        down * 100 > output_height)
+        return fit;
+    return (RRLayoutRect){0, 0, (int32_t)output_width, (int32_t)output_height};
+}
+
 RRLayoutRect rr_wide_cover(uint32_t output_width, uint32_t output_height, uint32_t width, uint32_t height)
 {
     if (!width || !height) return (RRLayoutRect){0, 0, (int32_t)output_width, (int32_t)output_height};

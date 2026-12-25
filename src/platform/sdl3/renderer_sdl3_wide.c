@@ -394,6 +394,8 @@ static void layout(const RRWidePresenter *presenter, uint32_t output_width, uint
         }
     } else {
         *rect = rr_wide_fit(output_width, output_height, mode_width, mode_height, integer_scaling);
+        if (presenter->widescreen && !presenter->menu && !integer_scaling)
+            *rect = rr_wide_snap(*rect, output_width, output_height);
         *art_rect = *rect;
     }
 }

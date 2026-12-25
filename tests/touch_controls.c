@@ -21,7 +21,8 @@
 #include <string.h>
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #x); ++failures; } } while (0)
-enum { THROTTLE = 1, BRAKE = 2, LEFT = 4, LEAN_LEFT_BIT = 8, NITRO_BIT = 16, SWING_BIT = 32, RIGHT = 512, WIDTH = 2340, HEIGHT = 1080 };
+enum { THROTTLE = 1, BRAKE = 2, LEFT = 4, LEAN_LEFT_BIT = 8, NITRO_BIT = 16, SWING_BIT = 32, RIGHT = 512, WIDTH = 2340, HEIGHT = 1080,
+       RACE_WIDTH = 1040 };
 
 ShimState g_shim;
 static struct Racer player;
@@ -36,7 +37,7 @@ static uint64_t clock_ms = 1000;
 static int failures, ticks_felt, posted_key;
 static bool vibration, video, dirty;
 static RRTouchScreen glass = {WIDTH, HEIGHT, 96, 0, 0, 0, 2.6f, true};
-static RRSurface *frame;
+static RRSurface *race_frame, *menu_frame;
 
 void shim_log(const char *format, ...) { (void)format; }
 void shim_trace(const char *format, ...) { (void)format; }
@@ -92,17 +93,27 @@ static void show(const char *name)
 {
     (void)name;
     rr95_touch_pump();
-    CHECK(g_shim.renderer_api->present(g_shim.renderer, frame) == RR_OK);
+    bool menu = !g_dwRaceLoopActive;
+    RRRenderMode mode = {menu ? 640 : RACE_WIDTH, 480, RR_PIXEL_XRGB8888};
+    RRPresentation presentation = {.widescreen = true, .menu = menu};
+    CHECK(g_shim.renderer_api->set_mode(g_shim.renderer, &mode) == RR_OK);
+    CHECK(g_shim.renderer_api->set_presentation(g_shim.renderer, &presentation) == RR_OK);
+    CHECK(g_shim.renderer_api->present(g_shim.renderer, menu ? menu_frame : race_frame) == RR_OK);
+    RRRect picture;
+    CHECK(g_shim.renderer_api->picture_rect(g_shim.renderer, &picture) == RR_OK);
+    /* Races reach every edge of the screen; menus keep their shape between blurred sides. */
+    if (menu) CHECK(picture.x == 450 && !picture.y && picture.width == 1440 && picture.height == HEIGHT);
+    else CHECK(!picture.x && !picture.y && picture.width == WIDTH && picture.height == HEIGHT);
 }
 
-static void paint_frame(void)
+static void paint_frame(RRSurface *frame, int width)
 {
     RRSurfaceMap map;
     CHECK(g_shim.renderer_api->surface_map(frame, RR_MAP_WRITE, &map) == RR_OK);
     for (uint32_t y = 0; y < 480; ++y)
-        for (uint32_t x = 0; x < 640; ++x) {
+        for (int x = 0; x < width; ++x) {
             uint32_t color = y < 200 ? 0x5a9ad8 - y / 4 : 0x3e6b2e;
-            int middle = (int)x - 320, half = ((int)y - 190) * 3 / 2;
+            int middle = x - width / 2, half = ((int)y - 190) * 3 / 2;
             if (y >= 200 && middle > -half && middle < half) color = abs(middle) < half / 40 + 1 && y / 12 % 2 ? 0xe0d060 : 0x56565c;
             ((uint32_t *)((uint8_t *)map.pixels + y * map.pitch_bytes))[x] = color;
         }
@@ -298,12 +309,14 @@ int main(int argc, char **argv)
     CHECK(platform_api.initialize(&platform_desc, &g_shim.platform) == RR_OK);
     RRWindowDesc desc = {"touch", WIDTH, HEIGHT, 0};
     CHECK(platform_api.window_create(g_shim.platform, &desc, &g_shim.window) == RR_OK);
-    RRRenderMode mode = {640, 480, RR_PIXEL_XRGB8888};
+    RRRenderMode mode = {RACE_WIDTH, 480, RR_PIXEL_XRGB8888};
     CHECK(g_shim.renderer_api->initialize(g_shim.window, &mode, &g_shim.renderer) == RR_OK);
-    RRSurfaceDesc surface = {640, 480, RR_PIXEL_XRGB8888};
-    CHECK(g_shim.renderer_api->surface_create(g_shim.renderer, &surface, &frame) == RR_OK);
+    RRSurfaceDesc race = {RACE_WIDTH, 480, RR_PIXEL_XRGB8888}, menu = {640, 480, RR_PIXEL_XRGB8888};
+    CHECK(g_shim.renderer_api->surface_create(g_shim.renderer, &race, &race_frame) == RR_OK);
+    CHECK(g_shim.renderer_api->surface_create(g_shim.renderer, &menu, &menu_frame) == RR_OK);
     if (failures) return 1;
-    paint_frame();
+    paint_frame(race_frame, RACE_WIDTH);
+    paint_frame(menu_frame, 640);
     if (argc > 2) CHECK(rr_renderer_sdl3_set_capture(g_shim.renderer, argv[2], 100) == RR_OK);
     CHECK(rr95_touch_startup(settings));
     /* On a PC nothing shows until the screen is touched. */
@@ -315,7 +328,8 @@ int main(int argc, char **argv)
     test_menus_and_languages();
     CHECK(dirty);
     rr95_touch_shutdown();
-    CHECK(g_shim.renderer_api->surface_destroy(frame) == RR_OK);
+    CHECK(g_shim.renderer_api->surface_destroy(race_frame) == RR_OK);
+    CHECK(g_shim.renderer_api->surface_destroy(menu_frame) == RR_OK);
     g_shim.renderer_api->shutdown(g_shim.renderer);
     platform_api.window_destroy(g_shim.window);
     platform_api.shutdown(g_shim.platform);

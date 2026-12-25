@@ -10,7 +10,8 @@ typedef struct RRLayoutRect {
     int32_t width, height;
 } RRLayoutRect;
 
-enum { RR_WIDE_RACE_MAX_WIDTH = 2048 };
+/* Enough for a 21:9 phone at 1080p. */
+enum { RR_WIDE_RACE_MAX_WIDTH = 2560 };
 
 /* Width of a Hor+ race picture whose height stays base_height: the window's shape at that height,
  * a multiple of 8 from base_width to max_width. With integer scaling, when the largest whole-number
@@ -23,6 +24,10 @@ uint32_t rr_wide_race_width(uint32_t output_width, uint32_t output_height, bool 
  * integer scaling off or no whole scale fitting, the largest even scale. Centered. */
 RRLayoutRect rr_wide_fit(uint32_t output_width, uint32_t output_height, uint32_t width, uint32_t height,
                          bool integer_scaling);
+
+/* A picture that misses the output's shape only by the rounding of its width fills it completely:
+ * stretching it by under 1% cannot be seen, but a dark line along the edge of a phone can. */
+RRLayoutRect rr_wide_snap(RRLayoutRect fit, uint32_t output_width, uint32_t output_height);
 
 /* The smallest even scale of width x height that covers the output, centered. */
 RRLayoutRect rr_wide_cover(uint32_t output_width, uint32_t output_height, uint32_t width, uint32_t height);

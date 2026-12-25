@@ -8,7 +8,12 @@ void shim_log(const char *format, ...);
 
 static const char *const words[RR_RACE_PICTURE_COUNT] = {"crisp", "smooth"};
 static RRSettings *store;
-static RRRacePicture choice = RR_RACE_PICTURE_CRISP;
+#ifdef __ANDROID__
+enum { FIRST_CHOICE = RR_RACE_PICTURE_SMOOTH }; /* Phone screens rarely fit a whole number of race pixels. */
+#else
+enum { FIRST_CHOICE = RR_RACE_PICTURE_CRISP };
+#endif
+static RRRacePicture choice = FIRST_CHOICE;
 
 const char *rr95_race_picture_word(RRRacePicture value)
 {
@@ -23,7 +28,7 @@ static RRStatus put(RRSettingsKey *key, RRRacePicture value)
 bool rr95_race_picture_startup(RRSettings *settings)
 {
     store = settings;
-    choice = RR_RACE_PICTURE_CRISP;
+    choice = FIRST_CHOICE;
     if (!settings) return false;
     RRSettingsKey *key = NULL;
     RRStatus status = rr_settings_open_key(settings, RR_SCHEMA_KEY, true, &key);
@@ -32,7 +37,7 @@ bool rr95_race_picture_startup(RRSettings *settings)
     RRStatus found = rr_feature_choice_get(key, "RR95RacePicture", RR_RACE_PICTURE_COUNT, &stored);
     if (found == RR_ERROR_NOT_FOUND) status = put(key, choice);
     else if (found == RR_OK) choice = (RRRacePicture)stored;
-    else shim_log("race picture: unreadable setting, using crisp");
+    else shim_log("race picture: unreadable setting, using %s", words[choice]);
     rr_settings_close_key(key);
     if (status == RR_OK) status = rr_settings_flush(settings);
     shim_log("race picture: %s", words[choice]);

@@ -8,8 +8,8 @@
 static int failures;
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #x); ++failures; } } while (0)
 
-static uint32_t fit_width(uint32_t w, uint32_t h) { return rr_wide_race_width(w, h, false, 640, 480, 2048); }
-static uint32_t int_width(uint32_t w, uint32_t h) { return rr_wide_race_width(w, h, true, 640, 480, 2048); }
+static uint32_t fit_width(uint32_t w, uint32_t h) { return rr_wide_race_width(w, h, false, 640, 480, RR_WIDE_RACE_MAX_WIDTH); }
+static uint32_t int_width(uint32_t w, uint32_t h) { return rr_wide_race_width(w, h, true, 640, 480, RR_WIDE_RACE_MAX_WIDTH); }
 
 static void test_race_width(void)
 {
@@ -30,7 +30,7 @@ static void test_race_width(void)
     CHECK(fit_width(2560, 1080) == 1136);
     CHECK(fit_width(2560, 720) == 1704);
     CHECK(fit_width(5120, 1440) == 1704);
-    CHECK(fit_width(16384, 240) == 2048);
+    CHECK(fit_width(16384, 240) == RR_WIDE_RACE_MAX_WIDTH);
     CHECK(fit_width(0, 0) == 640);
 
     CHECK(int_width(1920, 1080) == 960);
@@ -48,10 +48,10 @@ static void test_race_width(void)
     for (uint32_t w = 320; w <= 7680; w += 37) {
         for (uint32_t h = 240; h <= 4320; h += 53) {
             uint32_t fit = fit_width(w, h), whole = int_width(w, h);
-            CHECK(fit % 8 == 0 && fit >= 640 && fit <= 2048);
-            CHECK(whole % 8 == 0 && whole >= 640 && whole <= 2048);
+            CHECK(fit % 8 == 0 && fit >= 640 && fit <= RR_WIDE_RACE_MAX_WIDTH);
+            CHECK(whole % 8 == 0 && whole >= 640 && whole <= RR_WIDE_RACE_MAX_WIDTH);
             uint32_t k = h / 480;
-            if (k && whole > 640 && whole < 2048) {
+            if (k && whole > 640 && whole < RR_WIDE_RACE_MAX_WIDTH) {
                 CHECK(whole * k <= w);
                 if (480 * k * 8 >= h * 7) CHECK((whole + 8) * k > w);
                 else CHECK(whole <= 480.0 * w / h && whole + 8 > 480.0 * w / h);
@@ -82,6 +82,27 @@ static void test_fit(void)
     CHECK(same(rr_wide_cover(900, 1200, 640, 480), -350, 0, 1600, 1200));
     RRLayoutRect full = {0, 0, 1920, 1080}, inner = {1, 0, 1919, 1080};
     CHECK(rr_wide_covers(&full, 1920, 1080) && !rr_wide_covers(&inner, 1920, 1080));
+}
+
+/* Races must reach every edge of a phone's screen at every race resolution. */
+static void test_phones(void)
+{
+    static const uint32_t screens[][2] = {{1280, 720}, {1520, 720}, {1600, 720}, {1920, 1080}, {2160, 1080}, {2220, 1080},
+                                          {2280, 1080}, {2316, 1080}, {2340, 1080}, {2376, 1080}, {2400, 1080}, {2412, 1080},
+                                          {2520, 1080}, {2622, 1206}, {2712, 1220}, {2796, 1290}, {2856, 1280}, {2992, 1344},
+                                          {3088, 1440}, {3120, 1440}, {3200, 1440}, {3840, 1644}, {2560, 1600}, {2800, 1752}};
+    static const uint32_t heights[] = {480, 540, 720, 1080};
+    for (unsigned i = 0; i < sizeof screens / sizeof *screens; ++i)
+        for (unsigned h = 0; h < 4; ++h) {
+            uint32_t w = screens[i][0], tall = screens[i][1];
+            uint32_t width = rr_wide_race_width(w, tall, false, heights[h] * 4 / 3, heights[h], RR_WIDE_RACE_MAX_WIDTH);
+            RRLayoutRect fit = rr_wide_fit(w, tall, width, heights[h], false);
+            CHECK(same(rr_wide_snap(fit, w, tall), 0, 0, (int)w, (int)tall));
+        }
+    /* A 4:3 picture on a wide screen keeps its shape. */
+    CHECK(same(rr_wide_snap(rr_wide_fit(2400, 1080, 640, 480, false), 2400, 1080), 480, 0, 1440, 1080));
+    CHECK(same(rr_wide_snap(rr_wide_fit(1920, 1080, 960, 480, true), 1920, 1080), 0, 60, 1920, 960));
+    CHECK(same(rr_wide_snap((RRLayoutRect){0, 0, 0, 0}, 1920, 1080), 0, 0, 0, 0));
 }
 
 static void test_menu_layout(void)
@@ -415,6 +436,7 @@ int main(void)
     test_menu_regions();
     test_race_width();
     test_fit();
+    test_phones();
     test_menu_layout();
     test_menu_canvas();
     test_mouse();

@@ -3,8 +3,30 @@
 #include "../settings/feature_flags.h"
 #include "../settings/settings_schema.h"
 
+#include <stdio.h>
+
 static const char height_key[] = "RR95RaceHeight";
 static RRSettings *store;
+#ifdef __ANDROID__
+/* 480 lines look coarse on a phone, but the game draws them on the processor, so only a fast one starts at 720. */
+static RRRaceResolution first_choice(void)
+{
+    enum { CORES = 16, FAST_KHZ = 2300000 };
+    for (int core = 0; core < CORES; ++core) {
+        char path[80];
+        long khz = 0;
+        snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", core);
+        FILE *file = fopen(path, "r");
+        if (!file) continue;
+        if (fscanf(file, "%ld", &khz) != 1) khz = 0;
+        fclose(file);
+        if (khz >= FAST_KHZ) return RR_RACE_720P;
+    }
+    return RR_RACE_480P;
+}
+#else
+static RRRaceResolution first_choice(void) { return RR_RACE_480P; }
+#endif
 static bool enabled = true;
 static RRRaceResolution choice;
 int rr95_race_scale8 = RR_RACE_SCALE_ONE;
@@ -12,7 +34,7 @@ int rr95_race_scale8 = RR_RACE_SCALE_ONE;
 bool rr95_race_resolution_startup(RRSettings *settings)
 {
     store = settings;
-    choice = RR_RACE_480P;
+    choice = first_choice();
     if (!rr_feature_flag_load_default(store, "RR95ExtendedResolutions", true, &enabled)) return false;
     RRSettingsKey *key = NULL;
     if (rr_settings_open_key(store, RR_SCHEMA_KEY, true, &key) != RR_OK) return false;
