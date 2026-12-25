@@ -17,7 +17,7 @@
 <p align="center">
   <a href="#features"><b>Features</b></a> ·
   <a href="#play"><b>Play</b></a> ·
-  <a href="#online-play-build-with-okplay"><b>Online play</b></a> ·
+  <a href="#online-play"><b>Online play</b></a> ·
   <a href="#roadmap"><b>Roadmap</b></a> ·
   <a href="#credits"><b>Credits</b></a>
 </p>
@@ -28,9 +28,9 @@ rr95 is a source port of the 1996 PC game that runs on modern Windows, Linux and
 It fixes long-standing bugs and adds widescreen racing at up to 120 FPS, modern controller support,
 and more ways to customize your rider and your races.
 
-**This fork, rr95-online**, is rr95 plus internet and LAN races through
-[Oldkid.net Online Play](https://github.com/Patrick-Working/okplay) (okplay): see
-[Online play: build with okplay](#online-play-build-with-okplay).
+**This fork, [rr95-android](https://github.com/YaminMahdi/rr95-android)**, adds the Android app, and internet and LAN races through
+[Oldkid.net Online Play](https://github.com/Patrick-Working/okplay) (okplay) on Windows and Android. Online play
+comes from [rr95-online](https://github.com/Patrick-Working/rr95-online). See [Online play](#online-play).
 
 ## Features
 
@@ -49,7 +49,7 @@ and more ways to customize your rider and your races.
 - **Controls:** Xbox and PlayStation controllers work out of the box with the Anniversary layout, vibration and matching on-screen button prompts. Use the taunt button to rile up a nearby rival.
 - **Touch:** on-screen steering stick, buttons or tilt control, with adjustable size, opacity, layout, auto-gas and vibration on Android.
 - **Saves:** preview each Big Game career's rider, bike, level and cash when you save or load.
-- **Online play:** race Mano-à-Mano over the internet or your LAN through [Oldkid.net Online Play](docs/ONLINE_PLAY.md), with smoother riders at internet delays. Optional.
+- **Online play:** race Mano-à-Mano over the internet or your LAN through [Oldkid.net Online Play](docs/ONLINE_PLAY.md), with smoother riders at internet delays. Built into the Android app, optional on Windows.
 - **Gameplay:** choose colors for your biker and bike, then ride solo without a cop in sight or start behind 250 rivals itching for a fight. Beat them all to earn the *Crowd Control* achievement.
 
 #### Fixes and setup
@@ -96,16 +96,16 @@ The APK does not include Road Rash unless you build it with your own game files 
 
    On Windows, run `./build.sh` from Git Bash. The same build is available as `python scripts/build_android.py`; `./build.sh --debug` builds a debug APK. The release APK is written to `android/app/build/outputs/apk/release/Road_Rash_v1.1.0-release.apk`. [Build rr95 for Android](docs/BUILDING_ANDROID.md) covers setup, debug builds, building only `arm64-v8a`, packing game files into the APK and signing with your own key.
 2. Copy the APK to your device and open it. Allow your file manager or browser to install unknown apps if Android asks. With USB debugging on, you can install it from a computer with `adb install -r android/app/build/outputs/apk/release/Road_Rash_v1.1.0-release.apk`.
-3. Open **RR95**. If the APK was built with your game files in `assets/data`, the first start copies them into private storage and opens the game without showing the file screen. Otherwise, add your game files as described below and tap **Play**. From then on, opening RR95 starts the game right away.
-4. To return to the file screen, touch and hold the RR95 icon and choose **Game files** (Android 7.1 or newer).
+3. Open **Road Rash**. If the APK was built with your game files in `assets/data`, the first start copies them into private storage and opens the game without showing the file screen. Otherwise, add your game files as described below and tap **Play**. From then on, opening Road Rash starts the game right away.
+4. To return to the file screen, touch and hold the Road Rash icon and choose **Game files** (Android 7.1 or newer).
 
 Release builds are signed with your computer's debug key at `~/.android/debug.keystore` (`%USERPROFILE%\.android\debug.keystore` on Windows) unless you set up your own key. To sign with your own key, keep its `.jks` file in the project folder, for example `rr95-release.jks`, and point `storeFile` in `android/keystore.properties` to it as described in the [build guide](docs/BUILDING_ANDROID.md#sign-with-your-own-key). The key and properties files are ignored by Git; never commit them. Keep that key to install updates over an older build. Earlier test builds used the app ID `io.github.yaminmahdi.rr95`; the renamed app installs separately and cannot see files, settings or saves from that build.
 
 #### Add your game files
 
-If your APK was built with `assets/data`, its game files are copied into private storage automatically on the first start, so the file screen never appears. To replace them or add optional media later, touch and hold the RR95 icon and choose **Game files** (Android 7.1 or newer).
+If your APK was built with `assets/data`, its game files are copied into private storage automatically on the first start, so the file screen never appears. To replace them or add optional media later, touch and hold the Road Rash icon and choose **Game files** (Android 7.1 or newer).
 
-To build an APK that carries the game, put complete `DATA`, `IMAGES`, `AUDIO` and `TEXT` folders in `assets/data` before building. Without them, open RR95 and use one of these methods:
+To build an APK that carries the game, put complete `DATA`, `IMAGES`, `AUDIO` and `TEXT` folders in `assets/data` before building. Without them, open Road Rash and use one of these methods:
 
 - **Choose folder** - Select your Road Rash folder, the one that contains `DATA`, `IMAGES`, `AUDIO` and `TEXT`. It may be inside another folder, such as `Downloads` or an extracted archive. File and folder names are not case-sensitive.
 - **Choose ZIP or CD image** - Select a ZIP of that folder, or an `.iso` or `.bin` image of the 1996 CD. A `.bin` image must be a raw 2352-byte-per-sector image, not a `.cue` sheet.
@@ -147,19 +147,40 @@ Android cannot play the MP4 videos from the 30th Anniversary Edition or the rest
 
 See the [settings guide](docs/SETTINGS.md) for options and their defaults.
 
-## Online play: build with okplay
+## Online play
 
-rr95-online races Mano-à-Mano over the internet ("Oldkid.net Online") or your LAN ("Oldkid.net LAN") through
-okplay. rr95 doesn't contain okplay: it loads `okplay.dll` from its own folder when you turn online play on, so a
-newer `okplay.dll` (server changes, netcode fixes) needs no new rr95 build. Without `okplay.dll`, rr95 plays the
-original game's network modes.
+rr95 races Mano-à-Mano over the internet ("Oldkid.net Online") or your LAN ("Oldkid.net LAN") through
+[okplay](https://github.com/Patrick-Working/okplay). Windows and Android use different parts of it:
 
-These steps are for Windows. The Android app has online play built in, for races between phones: see
-[Online play on Android](docs/ONLINE_PLAY.md#on-android).
+| | Windows | Android |
+|---|---|---|
+| okplay part | `okplay.dll`, a separate file beside `rr95.exe` | [`oknative`](https://github.com/Patrick-Working/okplay/tree/main/oknative), okplay's code for native games, built into the app |
+| Setup | [steps below](#online-play-on-windows) | none |
+| Update okplay | replace `okplay.dll` | install a newer APK |
+| Races with | rr95 on Windows, and the Steam/GOG edition and 1996 CD release with okplay's `wsock32.dll` | other Android devices |
 
-**1. Build rr95-online with okplay.** Follow [Build rr95 on Windows](docs/BUILDING.md), but take the source from
-this fork ([download it](https://github.com/Patrick-Working/rr95-online/archive/refs/heads/main.zip), or
-`git clone https://github.com/Patrick-Working/rr95-online.git`) and add `--with-okplay` to the build:
+Both have okplay's Road Rash netcode fixes, race passwords and the relay for players who can't connect directly.
+Phones and PCs have separate race lists, so they don't see each other's online races.
+
+### Online play on Android
+
+Choose **Mano-à-Mano > Host** or **Join**, then **Oldkid.net Online** or **Oldkid.net LAN**. All players need an
+APK with online play (1.1.0 or newer). [Online play on Android](docs/ONLINE_PLAY.md#on-android) explains how phones
+connect, what other players can see and how to use your own room server.
+
+The app contains [`third_party/oknative`](third_party/oknative/README.md) (room list, direct connections and relay),
+[ENet](third_party/enet) (transport) and [`third_party/okplay`](third_party/okplay) (netcode fixes);
+`src/online` connects them to the game.
+
+### Online play on Windows
+
+rr95 doesn't contain `okplay.dll`: it loads the file from its own folder when online play is on, so a newer
+`okplay.dll` (server changes, netcode fixes) needs no new rr95 build. Without it, rr95 plays the original game's
+network modes.
+
+**1. Build rr95 with okplay.** Follow [Build rr95 on Windows](docs/BUILDING.md), but take the source from
+[this fork](https://github.com/YaminMahdi/rr95-android) (`git clone https://github.com/YaminMahdi/rr95-android.git`) and add
+`--with-okplay` to the build:
 
 ```powershell
 python scripts/setup_tools.py
@@ -192,7 +213,7 @@ Online** and **Oldkid.net LAN** (**Restroom > Options > Online Play > Original**
 a password; everything is typed in the game, with keyboard or controller. More in
 [docs/ONLINE_PLAY.md](docs/ONLINE_PLAY.md).
 
-rr95-online races players of the Steam/GOG edition and the 1996 CD release who use okplay's `wsock32.dll`.
+You can race players of the Steam/GOG edition and the 1996 CD release who use okplay's `wsock32.dll`.
 
 ## Roadmap
 
@@ -215,6 +236,8 @@ Follow what we're working on next on the **[RR95 roadmap board](https://github.c
 
 - The game source comes from the [rr95decomp](https://github.com/xzyxzy/rr95decomp/tree/main/src) decompilation,
   verified against the retail executable with [reccmp](https://github.com/isledecomp/reccmp).
+- Online play uses [okplay](https://github.com/Patrick-Working/okplay): `okplay.dll` on Windows, and `oknative` and the
+  Road Rash netcode fixes in the Android app, over [ENet](http://enet.bespin.org/).
 
 ## License
 

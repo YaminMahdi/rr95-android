@@ -10,7 +10,7 @@ Put `okplay.dll` (okplay v0.8.9 / okplay.dll 0.3.17 or newer, with the game API)
    `python scripts/build.py --config Release --with-okplay` does it when you build, or download
    [okplay.dll](https://github.com/Patrick-Working/okplay/releases/latest/download/okplay.dll) (also in the
    [oldkid.net](https://oldkid.net/aoe2net/) download's `rr95` folder), or build it from
-   [okplay's source](https://github.com/Patrick-Working/okplay) - steps in the [README](../README.md#online-play-build-with-okplay).
+   [okplay's source](https://github.com/Patrick-Working/okplay) - steps in the [README](../README.md#online-play-on-windows).
    An `okplay.ini` beside it is optional.
 
 That's all: **Restroom > Options > Online Play** is **Enhanced** by default. **Original** switches it off (and back
@@ -20,7 +20,7 @@ setting ([settings guide](SETTINGS.md)). Without `okplay.dll` the row shows Orig
 ## On Android
 
 Nothing to install: Oldkid.net Online and Oldkid.net LAN are part of the app, with the same netcode fixes. There is no
-`okplay.dll` for phones, so the app uses okplay's code for native games (`oknative`) instead, and that has consequences:
+`okplay.dll` for phones, so the app uses okplay's code for native games ([`oknative`](https://github.com/Patrick-Working/okplay/tree/main/oknative)) instead, and that has consequences:
 
 - **Phones race phones.** The room list is separate from the PC one. Players with `okplay.dll` don't see phone races, and
   phones don't see theirs. For a race between a phone and a PC on one network, set Online Play to **Original** on both
