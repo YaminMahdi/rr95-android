@@ -2,6 +2,7 @@ package com.mlab.road.rash
 
 import android.content.Context
 import android.content.Intent
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
@@ -18,6 +19,10 @@ import kotlin.math.abs
 /** Runs the game. SDL loads libmain.so and calls its SDL_main on the game thread. */
 class GameActivity : SDLActivity() {
     private val files by lazy { GameFiles(this) }
+    private val broadcasts by lazy {
+        (applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)
+            ?.createMulticastLock("rr95:races")?.apply { setReferenceCounted(false) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -69,6 +74,16 @@ class GameActivity : SDLActivity() {
         if (command != COMMAND_USER) return super.onUnhandledMessage(command, param)
         window.decorView.requestApplyInsets()
         return true
+    }
+
+    /** One request to the online play room server; okplay_android.c calls it on its own threads. */
+    @Suppress("unused")
+    fun okplayPost(url: String, body: ByteArray): ByteArray = OkplayHttp.post(url, body)
+
+    /** While races on this Wi-Fi are looked for or hosted, let their broadcasts in; also from okplay_android.c. */
+    @Suppress("unused")
+    fun okplayLanSearch(on: Boolean) {
+        broadcasts?.run { if (on) acquire() else if (isHeld) release() }
     }
 
     override fun onDestroy() {

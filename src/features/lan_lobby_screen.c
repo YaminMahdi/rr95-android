@@ -61,6 +61,7 @@ static struct {
     uint32_t checking;               /* a join password is with the host: the message waits for its answer */
     RROsk osk;                       /* the password panel's on-screen keyboard (shown when a controller is in use) */
     uint64_t check_started;
+    char refusal[192];               /* why the host was not reached, for the list */
     int notice_floor;                /* the list's footer line: the banner's bottom edge (0: the screen's) */
     RosterNode **roster;
     Hit hits[MAX_HITS];
@@ -917,11 +918,13 @@ static void tick(void)
         }
     } else if (state.panel == PANEL_MESSAGE && state.checking) {
         /* the password is with the host before the game joins (Road Rash gives up a waiting join in about 5 s) */
-        rr95_okplay_poll(said, sizeof said, &address);   /* (okplay's own "wrong password" notice: the answer below) */
+        int kind = rr95_okplay_poll(said, sizeof said, &address);   /* (its own "wrong password": the answer below) */
+        if (kind && rr95_okplay_connects_first()) snprintf(state.refusal, sizeof state.refusal, "%s", said);
         int status = rr95_okplay_join_status(state.checking);
         if (status > 0) rr95_lan_message_finish(&state.message, 1);
+        else if (status == RR95_OKPLAY_NO_WAY_IN) rr95_lan_message_finish(&state.message, 4);
         else if (status < 0) rr95_lan_message_finish(&state.message, 3);
-        else if (rr95_now_ms() - state.check_started > 8000) rr95_lan_message_finish(&state.message, 4);
+        else if (rr95_now_ms() - state.check_started > (rr95_okplay_connects_first() ? 20000u : 8000u)) rr95_lan_message_finish(&state.message, 4);
         if (rr95_lan_message_done(&state.message, rr95_now_ms(), &state.message_result)) state.done = true;
     } else if (state.panel == PANEL_MESSAGE) {
         int kind = rr95_okplay_poll(said, sizeof said, &address);
@@ -1039,9 +1042,11 @@ static void run(void)
 }
 
 /* a join password, checked with the host before the game joins: 1 = let in, 3 = wrong, 4 = no answer, else cancelled */
-static int check_password(uint32_t address)
+static int check_password(uint32_t address, bool locked)
 {
-    snprintf(state.message_text, sizeof state.message_text, "%s", rr_display_text(RR_TEXT_CHECKING_PASSWORD));
+    snprintf(state.message_text, sizeof state.message_text, "%s",
+             rr_display_text(locked ? RR_TEXT_CHECKING_PASSWORD : RR_TEXT_CONNECTING));
+    state.refusal[0] = 0;
     state.panel = PANEL_MESSAGE;
     state.message_result = 0;
     state.checking = address;
@@ -1070,24 +1075,35 @@ unsigned long rr95_lan_game_list(int transport, void *roster_head, void *chosen)
     rr95_lan_list_reset(&state.list);
     shim_log("lan lobby: looking for %s races", locale(transport));
     const RR95LanRace *race = NULL;
+    state.refusal[0] = 0;
     for (;;) {
         state.panel = PANEL_LIST;
-        state.notice[0] = 0;
+        snprintf(state.notice, sizeof state.notice, "%s", state.refusal);   /* (the race picked before could not be joined) */
+        state.notice_until = rr95_now_ms() + 6000;
+        state.refusal[0] = 0;
         run();
         race = state.chosen ? rr95_lan_list_choice(&state.list) : NULL;
         uint32_t address = 0;
         if (race) memcpy(&address, race->address + 4, sizeof address);   /* (sin_addr of the advert's sockaddr_in) */
-        if (!race || !rr95_okplay_locked(address)) break;
+        bool locked = race && rr95_okplay_locked(address);
+        if (!race || (!locked && !rr95_okplay_connects_first())) break;
         const char *prompt = rr95_okplay_text(RR95_OKPLAY_PASSWORD_NEEDED);
         int verdict = 0;
-        for (;;) {   /* typed, checked with the host, asked again until it is right or the player gives up */
+        if (!locked) {
+            rr95_okplay_join_password(address, "");
+            verdict = check_password(address, false);
+            if (verdict == 4 && !state.refusal[0])
+                snprintf(state.refusal, sizeof state.refusal, "%s", rr_display_text(RR_TEXT_HOST_SILENT));
+        }
+        while (locked) {   /* typed, checked with the host, asked again until it is right or the player gives up */
             char typed[32];
             if (!rr95_lan_password_box(prompt, typed, sizeof typed)) break;
             rr95_okplay_join_password(address, typed);
             SecureZeroMemory(typed, sizeof typed);
-            verdict = check_password(address);
+            verdict = check_password(address, true);
             if (verdict == 1 || (verdict != 3 && verdict != 4)) break;
             prompt = verdict == 3 ? rr95_okplay_text(RR95_OKPLAY_WRONG_PASSWORD) : rr_display_text(RR_TEXT_HOST_SILENT_RETRY);
+            state.refusal[0] = 0;   /* (said here instead) */
             verdict = 0;
         }
         if (verdict == 1) break;

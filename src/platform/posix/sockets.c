@@ -10,8 +10,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include "rr95_socket_route.h"
 #include "system_alloc.h"
 
+#undef socket
+#undef bind
+#undef connect
+#undef send
+#undef recv
+#undef sendto
 #undef setsockopt
 #undef getsockopt
 #undef recvfrom
@@ -19,6 +26,90 @@
 #undef getpeername
 #undef accept
 #undef select
+
+static const RR95SocketRoute *route;
+
+void rr95_ws_set_route(const RR95SocketRoute *replacement)
+{
+    route = replacement;
+}
+
+static bool routed(SOCKET s)
+{
+    return route && route->owns(s);
+}
+
+/* The IPv4 parts of a Winsock address; false (and errno) for any other. */
+static bool ipv4(const struct sockaddr *address, int length, uint32_t *host, uint16_t *port)
+{
+    struct sockaddr_in in;
+    if (!address || length < (int)sizeof in || address->sa_family != AF_INET) {
+        errno = address ? EAFNOSUPPORT : EFAULT;
+        return false;
+    }
+    memcpy(&in, address, sizeof in);
+    *host = in.sin_addr.s_addr;
+    *port = ntohs(in.sin_port);
+    return true;
+}
+
+static int put_ipv4(struct sockaddr *address, int *length, uint32_t host, uint16_t port)
+{
+    struct sockaddr_in in = {0};
+    if (!address || !length || *length < (int)sizeof in) {
+        errno = EFAULT;
+        return SOCKET_ERROR;
+    }
+    in.sin_family = AF_INET;
+    in.sin_addr.s_addr = host;
+    in.sin_port = htons(port);
+    memcpy(address, &in, sizeof in);
+    *length = (int)sizeof in;
+    return 0;
+}
+
+SOCKET WSAAPI rr95_ws_socket(int family, int type, int protocol)
+{
+    if (route && family == AF_INET && type == SOCK_DGRAM && route->routing()) return route->open();
+    return socket(family, type, protocol);
+}
+
+int WSAAPI rr95_ws_bind(SOCKET s, const struct sockaddr *address, int length)
+{
+    uint32_t host;
+    uint16_t port;
+    if (!routed(s)) return bind(s, address, (socklen_t)length);
+    return ipv4(address, length, &host, &port) ? route->bind(s, host, port) : SOCKET_ERROR;
+}
+
+int WSAAPI rr95_ws_connect(SOCKET s, const struct sockaddr *address, int length)
+{
+    uint32_t host;
+    uint16_t port;
+    if (!routed(s)) return connect(s, address, (socklen_t)length);
+    return ipv4(address, length, &host, &port) ? route->connect(s, host, port) : SOCKET_ERROR;
+}
+
+int WSAAPI rr95_ws_send(SOCKET s, const void *data, int length, int flags)
+{
+    if (!routed(s)) return (int)send(s, data, (size_t)length, flags);
+    return route->send(s, data, (size_t)length);
+}
+
+int WSAAPI rr95_ws_recv(SOCKET s, void *data, int length, int flags)
+{
+    if (!routed(s)) return (int)recv(s, data, (size_t)length, flags);
+    return route->receive(s, data, (size_t)length, NULL, NULL);
+}
+
+int WSAAPI rr95_ws_sendto(SOCKET s, const void *data, int length, int flags, const struct sockaddr *to, int to_length)
+{
+    uint32_t host;
+    uint16_t port;
+    if (!routed(s)) return (int)sendto(s, data, (size_t)length, flags, to, (socklen_t)to_length);
+    if (!to) return route->send(s, data, (size_t)length);
+    return ipv4(to, to_length, &host, &port) ? route->sendto(s, data, (size_t)length, host, port) : SOCKET_ERROR;
+}
 
 static int wsa_from_errno(int error)
 {
@@ -93,6 +184,7 @@ void WSAAPI WSASetLastError(int error)
 
 int WSAAPI closesocket(SOCKET s)
 {
+    if (routed(s)) return route->close(s);
     return close(s) ? SOCKET_ERROR : 0;
 }
 
@@ -110,6 +202,10 @@ int WSAAPI ioctlsocket(SOCKET s, long command, u_long *argument)
     }
     if (command == (long)FIONREAD) {
         int available = 0;
+        if (routed(s)) {
+            *argument = (u_long)route->available(s);
+            return 0;
+        }
         if (ioctl(s, FIONREAD, &available)) return SOCKET_ERROR;
         *argument = (u_long)available;
         return 0;
@@ -154,6 +250,13 @@ int WSAAPI rr95_ws_getsockopt(SOCKET s, int level, int name, char *value, int *l
 
 int WSAAPI rr95_ws_recvfrom(SOCKET s, char *buffer, int length, int flags, struct sockaddr *from, int *from_length)
 {
+    if (routed(s)) {
+        uint32_t host;
+        uint16_t port;
+        int got = route->receive(s, buffer, (size_t)length, &host, &port);
+        if (got < 0 || !from) return got;
+        return put_ipv4(from, from_length, host, port) ? SOCKET_ERROR : got;
+    }
     socklen_t size = from_length ? (socklen_t)*from_length : 0;
     ssize_t got = recvfrom(s, buffer, (size_t)length, flags, from, from_length ? &size : NULL);
     if (got < 0) return SOCKET_ERROR;
@@ -166,6 +269,11 @@ int WSAAPI rr95_ws_getsockname(SOCKET s, struct sockaddr *name, int *length)
     if (!length) {
         errno = EFAULT;
         return SOCKET_ERROR;
+    }
+    if (routed(s)) {
+        uint32_t host;
+        uint16_t port;
+        return route->local_name(s, &host, &port) ? SOCKET_ERROR : put_ipv4(name, length, host, port);
     }
     socklen_t size = (socklen_t)*length;
     if (getsockname(s, name, &size)) return SOCKET_ERROR;

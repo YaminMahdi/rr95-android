@@ -9,6 +9,10 @@
 #include "MENU.H"
 #include "lan_lobby_screen.h"
 #include "../app/display_strings.h"
+#if defined(RR95_OKNATIVE)
+#include "okplay_android.h"
+#include "rr95_socket_route.h"
+#endif
 
 void shim_log(const char *format, ...);
 
@@ -18,11 +22,8 @@ static HMODULE dll;
 static okplay_winsock_table table;
 static volatile LONG mode;          /* OKPLAY_MODE_* the menu picked last, 0 = none yet */
 
-static void (*api_ingame)(int);
 static void (*api_mode)(int);
 static uint32_t (*api_address)(void);
-static int (*api_host_pending)(void);
-static void (*api_host_password)(const char *);
 static int (*api_take)(char *, int, char *, int);
 static void (*api_answer)(int, int);
 static int (*api_room)(uint32_t, okplay_room *);
@@ -33,6 +34,56 @@ static void (*api_rr_report)(int, int32_t, int32_t, int32_t, uint32_t);
 static uint32_t (*api_rr_pre)(int, uint32_t);
 static void (*api_rr_post)(int, int32_t *, uint32_t, int);
 static char host_password[32];   /* typed when the player picked Oldkid.net to host; given when okplay asks */
+
+#if defined(RR95_OKNATIVE)
+/* No DLLs on a phone: src/online is compiled in and answers the same calls. It is there from the start, needs no
+ * watching (rr95_okplay_pick_host gives it the password), and says nothing okplay.dll would ask about. */
+static int native_take(char *a, int an, char *b, int bn)
+{
+    if (a && an) a[0] = 0;
+    if (b && bn) b[0] = 0;
+    return okn_ui_take();
+}
+
+static void native_answer(int kind, int answer) { (void)kind; (void)answer; }
+
+static int native_room(uint32_t address, okplay_room *room)
+{
+    bool locked = false;
+    memset(room, 0, sizeof *room);
+    room->address = address;
+    if (!okn_room(address, &locked, &room->players, &room->max_players)) return 0;
+    room->locked = locked;
+    return 1;
+}
+
+static bool load(void)
+{
+    static const RR95SocketRoute route = {okn_routing, okn_socket, okn_owns, okn_bind, okn_connect, okn_send, okn_sendto,
+                                          okn_recvfrom, okn_available, okn_getsockname, okn_close};
+    if (dll) return true;
+    dll = GetModuleHandleA(NULL);
+    if (!dll) return false;
+    okn_setup(&rr95_okplay_android_hooks);
+    rr95_ws_set_route(&route);
+    api_mode = okn_set_mode;
+    api_address = okn_my_address;
+    api_take = native_take;
+    api_answer = native_answer;
+    api_room = native_room;
+    api_join_password = okn_join;
+    api_join_status = okn_join_status;
+    api_rr_fixes = okn_rr_fixes;
+    api_rr_report = okn_rr_report;
+    api_rr_pre = okn_rr_pre;
+    api_rr_post = okn_rr_post;
+    shim_log("okplay: Oldkid.net Online and LAN built in, netcode fixes %#x", api_rr_fixes());
+    return true;
+}
+#else
+static void (*api_ingame)(int);
+static int (*api_host_pending)(void);
+static void (*api_host_password)(const char *);
 
 #define GET(var, name) (*(FARPROC *)&(var) = GetProcAddress(dll, name))
 
@@ -105,6 +156,7 @@ static bool load(void)
     shim_log("okplay: okplay.dll loaded (game API v%d) - Oldkid.net Online and LAN in the connection menu", version());
     return true;
 }
+#endif
 
 bool rr95_okplay_startup(RRSettings *settings)
 {
@@ -124,18 +176,25 @@ bool rr95_okplay_select(bool value)
     if (!rr_feature_flag_save(store, "RR95EnhancedNetcode", value)) return false;
     enabled = value;
     mode = OKPLAY_MODE_ORIGINAL;   /* (picked again in the connection menu) */
+#if defined(RR95_OKNATIVE)
+    if (dll) api_mode(OKPLAY_MODE_ORIGINAL);   /* (it carries the sockets itself, so it has to know) */
+#endif
     shim_log("okplay: enhanced netcode %s", value ? "on" : "off");
     return true;
 }
 
 bool rr95_okplay_available(void)   /* okplay.dll is beside rr95.exe (Options greys Enhanced out without it) */
 {
+#if defined(RR95_OKNATIVE)
+    return true;
+#else
     char path[MAX_PATH];
     DWORD length = GetModuleFileNameA(NULL, path, sizeof path);
     char *slash = length && length < sizeof path ? strrchr(path, '\\') : NULL;
     if (!slash || (size_t)(slash - path) + sizeof "okplay.dll" >= sizeof path) return false;
     strcpy(slash + 1, "okplay.dll");
     return dll || GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
+#endif
 }
 
 bool rr95_okplay_loaded(void) { return dll != NULL; }
@@ -230,6 +289,9 @@ int rr95_okplay_pick_host(int row)
                                   sizeof typed))
             snprintf(host_password, sizeof host_password, "%s", typed);
         SecureZeroMemory(typed, sizeof typed);
+#if defined(RR95_OKNATIVE)
+        okn_host_password(host_password);
+#endif
         shim_log("okplay: hosting %s", host_password[0] ? "with a password" : "an open game");
     }
     return picked;
@@ -272,6 +334,15 @@ bool rr95_okplay_locked(uint32_t address)
 void rr95_okplay_join_password(uint32_t address, const char *typed)
 {
     if (on() && address) api_join_password(address, typed);
+}
+
+bool rr95_okplay_connects_first(void)
+{
+#if defined(RR95_OKNATIVE)
+    return rr95_okplay_routing();
+#else
+    return false;
+#endif
 }
 
 int rr95_okplay_join_status(uint32_t address)

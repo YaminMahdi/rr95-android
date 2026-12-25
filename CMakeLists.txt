@@ -37,6 +37,9 @@ endif()
 if(ANDROID)
     include(cmake/android.cmake)
 endif()
+if(RR95_POSIX)
+    add_subdirectory(src/online)
+endif()
 
 option(RR95_PORTABLE_GDI "Draw menus and text with rr95's portable GDI replacement instead of Windows GDI" OFF)
 
@@ -338,6 +341,11 @@ target_include_directories(rr95_shim PRIVATE "${RR95_GAME_DIR}" "${RR95_GENERATE
 if(NOT RR95_POSIX)
     target_sources(rr95_shim PRIVATE src/features/okplay_net.c)
 endif()
+if(ANDROID)
+    # okplay.dll's part of online play, compiled in.
+    target_sources(rr95_shim PRIVATE src/features/okplay_android.c)
+    target_compile_definitions(rr95_shim PRIVATE RR95_OKNATIVE)
+endif()
 # POSIX builds always draw through the portable layer; its GDI entry points come with rr95_posix.
 if(RR95_PORTABLE_GDI OR RR95_POSIX)
     target_sources(rr95_shim PRIVATE src/features/menu_fonts.c)
@@ -366,6 +374,9 @@ endif()
 set_target_properties(rr95 PROPERTIES LINKER_LANGUAGE CXX)
 target_link_libraries(rr95 PRIVATE rr95_sdl3_backend rr95_settings rr95_port_core rr95_mp4 rr95_music_codecs rr95_gdi
     gdi32 user32 winmm msacm32 ws2_32 iphlpapi comctl32)
+if(ANDROID)
+    target_link_libraries(rr95 PRIVATE rr95_oknative)
+endif()
 rr95_configure_executable(rr95)
 rr95_stage_sdl3(rr95)
 if(TARGET rr95_soundfont)
@@ -1250,6 +1261,10 @@ if(BUILD_TESTING)
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" USES_TERMINAL VERBATIM)
 
     if(RR95_POSIX)
+        # Hosts and joiners as separate programs, against a room server of their own.
+        add_test(NAME oknative COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/oknative/run.py"
+            "$<TARGET_FILE:rr95_rrsim>")
+        set_tests_properties(oknative PROPERTIES TIMEOUT 180)
         return()
     endif()
     add_custom_target(rr95_player_package_check

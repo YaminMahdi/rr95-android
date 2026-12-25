@@ -105,6 +105,18 @@ int WSAAPI rr95_ws_getsockname(SOCKET s, struct sockaddr *name, int *length);
 int WSAAPI rr95_ws_getpeername(SOCKET s, struct sockaddr *name, int *length);
 SOCKET WSAAPI rr95_ws_accept(SOCKET s, struct sockaddr *address, int *length);
 int WSAAPI rr95_ws_select(int count, fd_set *read, fd_set *write, fd_set *except, const struct timeval *timeout);
+SOCKET WSAAPI rr95_ws_socket(int family, int type, int protocol);
+int WSAAPI rr95_ws_bind(SOCKET s, const struct sockaddr *address, int length);
+int WSAAPI rr95_ws_connect(SOCKET s, const struct sockaddr *address, int length);
+int WSAAPI rr95_ws_send(SOCKET s, const void *data, int length, int flags);
+int WSAAPI rr95_ws_recv(SOCKET s, void *data, int length, int flags);
+int WSAAPI rr95_ws_sendto(SOCKET s, const void *data, int length, int flags, const struct sockaddr *to, int to_length);
+#define socket(family, type, protocol) rr95_ws_socket(family, type, protocol)
+#define bind(s, address, length) rr95_ws_bind(s, address, length)
+#define connect(s, address, length) rr95_ws_connect(s, address, length)
+#define send(s, data, length, flags) rr95_ws_send(s, data, length, flags)
+#define recv(s, data, length, flags) rr95_ws_recv(s, data, length, flags)
+#define sendto(s, data, length, flags, to, to_length) rr95_ws_sendto(s, data, length, flags, to, to_length)
 #define setsockopt rr95_ws_setsockopt
 #define getsockopt rr95_ws_getsockopt
 #define recvfrom rr95_ws_recvfrom

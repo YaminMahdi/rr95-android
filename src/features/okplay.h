@@ -9,7 +9,8 @@ struct okplay_winsock_table;   /* okplay_game.h */
 /* Enhanced netcode ([Multiplayer] enhanced_netcode): rr95 loads okplay.dll (Oldkid.net Online Play) beside rr95.exe.
  * okplay carries Mano-a-Mano over the internet (Oldkid.net Online) or the LAN (Oldkid.net LAN), as for the 1996 and
  * Steam/GOG releases with okplay's wsock32.dll; okplay decides everything network-side (room server, transport,
- * passwords) from its own okplay.ini. Off, or no okplay.dll: rr95 exactly as without this file. */
+ * passwords) from its own okplay.ini. Off, or no okplay.dll: rr95 exactly as without this file.
+ * Android builds have src/online compiled in instead (RR95_OKNATIVE), always there and with rooms of their own. */
 
 bool rr95_okplay_startup(RRSettings *settings);
 bool rr95_okplay_enabled(void);            /* the switch */
@@ -31,13 +32,17 @@ int rr95_okplay_pick(int row);             /* the row picked -> the game's trans
 int rr95_okplay_pick_host(int row);        /* the same for Host: an Oldkid.net row asks the game's optional password */
 
 /* okplay's questions in rr95's own panels (lan_lobby_screen.c) - the okplay_game.h kinds rr95 handles itself */
+enum { RR95_OKPLAY_NO_WAY_IN = -2 };
 enum { RR95_OKPLAY_WRONG_PASSWORD = 3, RR95_OKPLAY_PASSWORD_NEEDED = 13 };
 const char *rr95_okplay_text(int kind);    /* the words for an okplay notice */
 int rr95_okplay_poll(char *text, int bytes, uint32_t *address);   /* the next notice for the player (0: none); the
                                                                   * two password kinds give the room's address */
 bool rr95_okplay_locked(uint32_t address); /* a room okplay lists at that address has a password */
-int rr95_okplay_join_status(uint32_t address);   /* after a join password: 0 waiting, 1 let in, -1 turned away */
+int rr95_okplay_join_status(uint32_t address);   /* after a join password: 0 waiting, 1 let in, -1 turned
+                                                  * away, RR95_OKPLAY_NO_WAY_IN not reached, full or closed */
 void rr95_okplay_join_password(uint32_t address, const char *typed);   /* NULL = give up joining it */
+bool rr95_okplay_connects_first(void);     /* join open races through join_password("") too: the game gives up a join after
+                                            * 5 s, and a phone network may need longer to get through to the host */
 bool rr95_okplay_notice(const char *text); /* the game's own error message, shown in rr95's panel in okplay modes */
 const char *rr95_okplay_mode_name(void);   /* "Oldkid.net Online" / "Oldkid.net LAN" while one is on, else NULL */
 bool rr95_okplay_online(void);             /* Oldkid.net Online is on (races come from the internet, not the network) */
