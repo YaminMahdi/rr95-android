@@ -81,7 +81,7 @@ rr95 needs Android 7.0 or newer and a 64-bit ARM or x86 device. The app does not
 2. Open rr95 and add your game files in one of these ways:
    - **Choose folder** - Pick your Road Rash folder, the one that contains `DATA`, `IMAGES`, `AUDIO` and `TEXT`.
    - **Choose ZIP or CD image** - Pick a ZIP of that folder, or an `.iso` or `.bin` image of the 1996 CD.
-   - **USB** - Connect the device to a computer and turn on file transfer (MTP). Copy everything in your Road Rash folder to the folder shown in the app, `Android/data/io.github.yaminmahdi.rr95/files/RoadRash`. Recent Android versions refuse `adb push` into this folder, so use MTP or the buttons above.
+   - **USB** - Connect the device to a computer and turn on file transfer (MTP). Copy everything in your Road Rash folder to the folder shown in the app, `Android/data/com.mlab.road.rash/files/RoadRash`. Recent Android versions refuse `adb push` into this folder, so use MTP or the buttons above.
 3. Tap **Play**. From then on, rr95 starts the game right away.
 
 The two buttons copy the files into the app. Keep a backup of your originals. After a USB copy, rr95 plays from that folder, so keep it. To change the files later, hold the rr95 icon and tap **Game files** (Android 7.1 or newer). The buttons also accept a folder or ZIP that contains an `rr95data` folder with optional media. Uninstalling rr95 deletes the game files, settings and saves from the device.

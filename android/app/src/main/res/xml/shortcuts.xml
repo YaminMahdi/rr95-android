@@ -7,8 +7,8 @@
         android:shortcutLongLabel="@string/shortcut_files"
         android:shortcutShortLabel="@string/shortcut_files">
         <intent
-            android:action="io.github.yaminmahdi.rr95.MANAGE_FILES"
-            android:targetClass="io.github.yaminmahdi.rr95.LauncherActivity"
-            android:targetPackage="io.github.yaminmahdi.rr95" />
+            android:action="com.mlab.road.rash.MANAGE_FILES"
+            android:targetClass="com.mlab.road.rash.LauncherActivity"
+            android:targetPackage="com.mlab.road.rash" />
     </shortcut>
 </shortcuts>

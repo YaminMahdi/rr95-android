@@ -1,4 +1,4 @@
-package io.github.yaminmahdi.rr95
+package com.mlab.road.rash
 
 import android.content.ContentResolver
 import android.net.Uri

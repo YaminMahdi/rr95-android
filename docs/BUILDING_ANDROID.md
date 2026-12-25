@@ -106,7 +106,7 @@ Debug and release builds are the same app to Android, so one replaces the other.
 A debug build takes rr95's command line options from the `arguments` string array of `LauncherActivity`. Add your game files first. Separate the arguments with commas:
 
 ```bash
-adb shell am start -S -n io.github.yaminmahdi.rr95/.LauncherActivity --esa arguments --autopilot,--race-speed,4
+adb shell am start -S -n com.mlab.road.rash/.LauncherActivity --esa arguments --autopilot,--race-speed,4
 ```
 
 `-S` stops a running game first, because the arguments only apply when the game starts. The options are listed in `usage()` in `src/app/main.c`. An argument that contains a comma does not work here, so `--touch` cannot be used. Use `adb shell input tap` or `adb shell input swipe` to test touches.
@@ -118,7 +118,7 @@ Release builds ignore the arguments.
 Both builds write `rr95.log`, next to the `RoadRash` folder that the app shows. Each start replaces the old log.
 
 ```bash
-adb pull /sdcard/Android/data/io.github.yaminmahdi.rr95/files/rr95.log
+adb pull /sdcard/Android/data/com.mlab.road.rash/files/rr95.log
 ```
 
 You can also copy it over USB with file transfer (MTP). For more detail in a debug build, pass `--trace`. If adding the game files fails, the reason is in Android's own log:

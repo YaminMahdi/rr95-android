@@ -18,12 +18,12 @@ val releaseKey = rootDir.resolve("keystore.properties").takeIf(File::isFile)
     ?.let { file -> Properties().apply { file.inputStream().use(::load) } }
 
 android {
-    namespace = "io.github.yaminmahdi.rr95"
+    namespace = "com.mlab.road.rash"
     compileSdk = 36
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        applicationId = "io.github.yaminmahdi.rr95"
+        applicationId = "com.mlab.road.rash"
         minSdk = 24
         targetSdk = 36
         versionCode = 1

@@ -39,7 +39,7 @@
             android:max="100"
             android:visibility="gone" />
 
-        <io.github.yaminmahdi.rr95.LauncherButtons
+        <com.mlab.road.rash.LauncherButtons
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
@@ -71,7 +71,7 @@
                 android:textColor="@color/background"
                 android:text="@string/play"
                 android:visibility="gone" />
-        </io.github.yaminmahdi.rr95.LauncherButtons>
+        </com.mlab.road.rash.LauncherButtons>
 
         <TextView
             android:id="@+id/shared_path"

@@ -1,4 +1,4 @@
-package io.github.yaminmahdi.rr95
+package com.mlab.road.rash
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

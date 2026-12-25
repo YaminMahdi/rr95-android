@@ -1,4 +1,4 @@
-package io.github.yaminmahdi.rr95
+package com.mlab.road.rash
 
 /** Which picked files to copy, and where they go. */
 class ImportPlan(

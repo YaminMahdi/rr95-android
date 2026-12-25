@@ -1,4 +1,4 @@
-package io.github.yaminmahdi.rr95
+package com.mlab.road.rash
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -142,7 +142,7 @@ class LauncherActivity : Activity() {
     }
 
     private companion object {
-        const val ACTION_MANAGE = "io.github.yaminmahdi.rr95.MANAGE_FILES"
+        const val ACTION_MANAGE = "com.mlab.road.rash.MANAGE_FILES"
         const val PICK_FOLDER = 1
         const val PICK_FILE = 2
     }
