@@ -26,8 +26,8 @@ android {
         applicationId = "com.mlab.road.rash"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         ndk {
             // Every current phone is arm64. x86_64 is for the emulator, ChromeOS and Intel tablets.
             abiFilters += providers.gradleProperty("rr95.abis").orElse("arm64-v8a,x86_64").get().split(',')
