@@ -20,7 +20,7 @@
 #include "RACERFLOW.H"
 #include "RACERCONTROL.H"
 #include "RACERMOUNT.H"
-#include "MENUINPUT.H"
+#include "SCREENFLOW.H"
 
 enum {
     THROTTLE = 0x001, BRAKE = 0x002, TURN_LEFT = 0x004, LEAN_LEFT = 0x008, NITRO = 0x010, SWING = 0x020, KICK = 0x040,
@@ -44,6 +44,7 @@ static RRSettings *store;
 static RRTouch touch;
 static uint32_t show = SHOW_AUTO;
 static bool fingers_last, panel_open, editing, click_owned, swallow_escape, tilting, screen_known, started;
+static bool demo_timer_stopped;
 static RRTouchScreen screen;
 static uint64_t slow_since, tilt_at, start_ms;
 static float tilt;
@@ -149,6 +150,7 @@ void rr95_touch_shutdown(void)
     fingers_last = panel_open = editing = click_owned = swallow_escape = tilting = screen_known = started = false;
     slow_since = tilt_at = 0;
     tilt = 0;
+    demo_timer_stopped = false;
     store = NULL;
 }
 
@@ -224,6 +226,9 @@ static void close_panel(void)
 {
     if (!panel_open && !editing) return;
     panel_open = editing = false;
+    if (demo_timer_stopped && !g_dwRaceLoopActive && g_dwCurrentScreen == MENU_SCREEN_MAIN)
+        SetTimer(g_dwMainWindow, MENU_SCREEN_MAIN, 60000, NULL);
+    demo_timer_stopped = false;
     rr95_touch_panel_hide();
     save();
 }
@@ -241,7 +246,12 @@ static void obey(RRTouchCommand command)
             g_shim.inject_key(g_shim.platform, g_shim.window, RR_KEY_ESCAPE, false, true);
         }
         break;
-    case RR_TOUCH_DO_OPTIONS: panel_open = true; break;
+    case RR_TOUCH_DO_OPTIONS:
+        /* The main menu starts a demo after a minute. Give the editor as long as it needs. */
+        if (!g_dwRaceLoopActive && g_dwCurrentScreen == MENU_SCREEN_MAIN)
+            demo_timer_stopped = KillTimer(g_dwMainWindow, MENU_SCREEN_MAIN) != FALSE;
+        panel_open = true;
+        break;
     case RR_TOUCH_DO_EDIT_DONE:
         editing = false;
         panel_open = true;

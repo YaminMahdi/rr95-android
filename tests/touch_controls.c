@@ -14,7 +14,7 @@
 #include "RACERFLOW.H"
 #include "RACERCONTROL.H"
 #include "RACERMOUNT.H"
-#include "MENUINPUT.H"
+#include "SCREENFLOW.H"
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -54,6 +54,22 @@ int rr95_race_pause_holds_message(void) { return 0; }
 void rr95_vibration_tick(void) { ++ticks_felt; }
 bool rr95_vibration_enabled(void) { return vibration; }
 bool rr95_vibration_select(bool on) { vibration = on; return true; }
+static bool demo_timer;
+static UINT_PTR WINAPI shim_SetTimer(HWND window, UINT_PTR id, UINT ms, TIMERPROC proc)
+{
+    CHECK(window == g_dwMainWindow && id == MENU_SCREEN_MAIN && ms == 60000 && !proc);
+    demo_timer = true;
+    return id;
+}
+SHIM_IMPORT(SetTimer, 16);
+static BOOL WINAPI shim_KillTimer(HWND window, UINT_PTR id)
+{
+    CHECK(window == g_dwMainWindow && id == MENU_SCREEN_MAIN);
+    bool active = demo_timer;
+    demo_timer = false;
+    return active;
+}
+SHIM_IMPORT(KillTimer, 8);
 static uint64_t fake_ticks(RRPlatform *platform) { (void)platform; return clock_ms; }
 static RRStatus fake_screen(RRWindow *window, RRTouchScreen *out) { (void)window; *out = glass; return RR_OK; }
 static float tilt;
@@ -297,7 +313,16 @@ static void test_menus_and_languages(void)
 {
     static const uint32_t locales[] = {0x409, 0x407, 0x40c, 0x410, 0x40a, 0x40b};
     g_dwRaceLoopActive = 0;
+    g_dwCurrentScreen = MENU_SCREEN_MAIN;
+    demo_timer = true;
     show("menu");
+    tap(0.94f, 0.09f);
+    CHECK(!demo_timer);
+    clock_ms += 61000;
+    rr95_touch_pump();
+    CHECK(!demo_timer);
+    tap(0.02f, 0.95f);
+    CHECK(demo_timer);
     CHECK(!mouse(RR_EVENT_MOUSE_DOWN, 0.5f, 0.5f));
     CHECK(!mouse(RR_EVENT_MOUSE_UP, 0.5f, 0.5f));
     g_dwRaceLoopActive = 1;

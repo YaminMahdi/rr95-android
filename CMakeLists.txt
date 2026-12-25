@@ -355,7 +355,7 @@ set(rr95_objects $<TARGET_OBJECTS:rr95_shim> $<TARGET_OBJECTS:rr95_game> $<TARGE
 if(ANDROID)
     add_library(rr95 SHARED ${rr95_objects})
     set_target_properties(rr95 PROPERTIES OUTPUT_NAME main)
-    target_link_options(rr95 PRIVATE "LINKER:--gc-sections,-Bsymbolic,--no-undefined")
+    target_link_options(rr95 PRIVATE "LINKER:--gc-sections,-Bsymbolic,--no-undefined,--wrap=exit")
 else()
     add_executable(rr95 WIN32 ${rr95_objects})
 endif()

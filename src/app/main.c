@@ -272,10 +272,16 @@ static bool parse_pad_event(const char *text, ShimPadPress *out)
     return false;
 }
 
-static void at_exit(void)
+#ifdef __ANDROID__
+/* ReleaseGameResources calls exit directly. Android can tear down EGL before atexit runs,
+ * so release textures on the game thread while its context still exists. */
+_Noreturn void __real_exit(int status);
+_Noreturn void __wrap_exit(int status)
 {
-    shim_shutdown();
+    if (g_shim.main_thread && GetCurrentThreadId() == g_shim.main_thread) shim_shutdown();
+    __real_exit(status);
 }
+#endif
 
 typedef struct EarlyLog {
     char lines[16][1024];
@@ -385,7 +391,7 @@ static void controller_focus(bool focused)
     rr95_touch_focus(focused, pausing);
 }
 
-int main(int argc, char **argv)
+static int run_game(int argc, char **argv)
 {
     ShimConfig config;
     bool autopilot = false;
@@ -595,7 +601,9 @@ int main(int argc, char **argv)
     flush_early_log();
     shim_log("game folder: %s, from %s (%s)", found.folder, rr95_folder_source_name(found.source), found.how);
     config.data_directory = found.folder;
-    atexit(at_exit);
+#ifndef __ANDROID__
+    atexit(shim_shutdown);
+#endif
     if (!shim_startup(&config, default_settings, default_settings ? settings_paths.fallback : NULL)) {
         return 1;
     }
@@ -680,4 +688,13 @@ int main(int argc, char **argv)
     __argv = game_argv;
     shim_log("starting the original WinMain");
     return WinMain(GetModuleHandleA(NULL), NULL, GetCommandLineA(), SW_SHOWNORMAL);
+}
+
+int main(int argc, char **argv)
+{
+    int result = run_game(argc, argv);
+#ifdef __ANDROID__
+    if (g_shim.main_thread) shim_shutdown();
+#endif
+    return result;
 }
