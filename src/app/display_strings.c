@@ -684,7 +684,7 @@ static const char *const map_translations[6][RR_TEXT_SKY_FILTER_ROW - RR_TEXT_CO
      "Vain tämän kisan reitti lähdöstä maaliin."}
 };
 
-static const char *const race_view_translations[6][RR_DISPLAY_TEXT_COUNT - RR_TEXT_SKY_FILTER_ROW] = {
+static const char *const race_view_translations[6][RR_TEXT_NETCODE - RR_TEXT_SKY_FILTER_ROW] = {
     {"Sky Filter: %s", "Smooth blends the sky and clouds when they are enlarged. Crisp keeps their pixels sharp.",
      "Draw Distance: %s", "How far ahead you can see. Normal: 100% (original). High: 150%. Very High: 200%.",
      "Normal", "High", "Very High"},
@@ -703,6 +703,124 @@ static const char *const race_view_translations[6][RR_DISPLAY_TEXT_COUNT - RR_TE
     {"Taivassuodatin: %s", "Pehmeä tasoittaa taivaan ja pilvet suurennettaessa. Terävä pitää niiden pikselit.",
      "Piirtoetäisyys: %s", "Kuinka kauas näet. Normaali: 100 % (alkuperäinen). Pitkä: 150 %. Erittäin pitkä: 200 %.",
      "Normaali", "Pitkä", "Erittäin pitkä"}
+};
+
+/* Online play (src/features/okplay.c, lan_lobby_screen.c): Oldkid.net and okplay are names, kept in every language */
+static const char *const net_translations[6][RR_DISPLAY_TEXT_COUNT - RR_TEXT_NETCODE] = {
+    {"Online Play",
+     "Enhanced: Oldkid.net Online and LAN in place of Modem, TCP/IP and IP/X, and smoother online bikes.",
+     "Original",
+     "Enhanced",
+     "Enhanced needs okplay.dll beside rr95.exe (from oldkid.net).",
+     "A password for your game (optional) - leave it empty and anyone can join.",
+     "This game has a password. Type it to join.",
+     "Wrong password - try again.",
+     "Checking the password...",
+     "No answer from the host - try again.",
+     "Looking for races online...",
+     "A newer Oldkid.net Online Play is out - get it at oldkid.net.",
+     "Can't reach the Oldkid.net Online Play server right now.",
+     "TCP/IP networking isn't working on this PC.",
+     "No answer from the host.",
+     "That game is full.",
+     "Space", "Delete",
+     "Your name in online races. Leave it empty to use this computer's name.",
+     "Available %s Games"},
+    {"Online-Spiel",
+     "Erweitert: Oldkid.net Online und LAN statt Modem, TCP/IP und IP/X, und flüssigere Motorräder online.",
+     "Original",
+     "Erweitert",
+     "Erweitert braucht okplay.dll neben rr95.exe (von oldkid.net).",
+     "Ein Passwort für dein Spiel (freiwillig) - leer lassen, und jeder kann mitmachen.",
+     "Dieses Spiel hat ein Passwort. Gib es ein, um mitzumachen.",
+     "Falsches Passwort - versuch es noch mal.",
+     "Passwort wird geprüft...",
+     "Keine Antwort vom Gastgeber - versuch es noch mal.",
+     "Suche Rennen online...",
+     "Eine neuere Version von Oldkid.net Online Play ist da - auf oldkid.net.",
+     "Der Server von Oldkid.net Online Play ist gerade nicht erreichbar.",
+     "Das TCP/IP-Netzwerk funktioniert auf diesem PC nicht.",
+     "Keine Antwort vom Gastgeber.",
+     "Dieses Spiel ist voll.",
+     "Leerzeichen", "Löschen",
+     "Dein Name in Online-Rennen. Leer lassen, um den Namen dieses Computers zu verwenden.",
+     "Verfügbare Spiele: %s"},
+    {"Jeu en ligne",
+     "Amélioré : Oldkid.net Online et LAN à la place de Modem, TCP/IP et IP/X, et des motos plus fluides en ligne.",
+     "Original",
+     "Amélioré",
+     "Amélioré nécessite okplay.dll à côté de rr95.exe (sur oldkid.net).",
+     "Un mot de passe pour ta partie (facultatif) - laisse vide et tout le monde peut rejoindre.",
+     "Cette partie a un mot de passe. Tape-le pour rejoindre.",
+     "Mauvais mot de passe - réessaie.",
+     "Vérification du mot de passe...",
+     "Pas de réponse de l'hôte - réessaie.",
+     "Recherche de courses en ligne...",
+     "Une nouvelle version d'Oldkid.net Online Play est sortie - sur oldkid.net.",
+     "Impossible de joindre le serveur Oldkid.net Online Play pour le moment.",
+     "Le réseau TCP/IP ne fonctionne pas sur ce PC.",
+     "Pas de réponse de l'hôte.",
+     "Cette partie est pleine.",
+     "Espace", "Effacer",
+     "Votre nom dans les courses en ligne. Laissez vide pour utiliser le nom de cet ordinateur.",
+     "Parties %s disponibles"},
+    {"Gioco online",
+     "Migliorato: Oldkid.net Online e LAN al posto di Modem, TCP/IP e IP/X, e moto più fluide online.",
+     "Originale",
+     "Migliorato",
+     "Migliorato richiede okplay.dll accanto a rr95.exe (da oldkid.net).",
+     "Una password per la tua partita (facoltativa) - lasciala vuota e chiunque può entrare.",
+     "Questa partita ha una password. Scrivila per entrare.",
+     "Password sbagliata - riprova.",
+     "Controllo della password...",
+     "Nessuna risposta dall'host - riprova.",
+     "Ricerca di gare online...",
+     "È uscita una nuova versione di Oldkid.net Online Play - su oldkid.net.",
+     "Impossibile raggiungere il server di Oldkid.net Online Play in questo momento.",
+     "La rete TCP/IP non funziona su questo PC.",
+     "Nessuna risposta dall'host.",
+     "Questa partita è piena.",
+     "Spazio", "Cancella",
+     "Il tuo nome nelle gare online. Lascia vuoto per usare il nome di questo computer.",
+     "Partite %s disponibili"},
+    {"Juego en línea",
+     "Mejorado: Oldkid.net Online y LAN en lugar de Módem, TCP/IP e IP/X, y motos más fluidas en línea.",
+     "Original",
+     "Mejorado",
+     "Mejorado necesita okplay.dll junto a rr95.exe (de oldkid.net).",
+     "Una contraseña para tu partida (opcional): déjala vacía y cualquiera podrá unirse.",
+     "Esta partida tiene contraseña. Escríbela para unirte.",
+     "Contraseña incorrecta: inténtalo de nuevo.",
+     "Comprobando la contraseña...",
+     "El anfitrión no responde: inténtalo de nuevo.",
+     "Buscando carreras en línea...",
+     "Hay una versión nueva de Oldkid.net Online Play: consíguela en oldkid.net.",
+     "No se puede contactar con el servidor de Oldkid.net Online Play ahora mismo.",
+     "La red TCP/IP no funciona en este PC.",
+     "El anfitrión no responde.",
+     "Esa partida está llena.",
+     "Espacio", "Borrar",
+     "Tu nombre en las carreras en línea. Déjalo vacío para usar el nombre de este ordenador.",
+     "Partidas de %s disponibles"},
+    {"Verkkopeli",
+     "Parannettu: Oldkid.net Online ja LAN modeemin, TCP/IP:n ja IP/X:n tilalle sekä sulavammat pyörät netissä.",
+     "Alkuperäinen",
+     "Parannettu",
+     "Parannettu vaatii okplay.dll:n rr95.exe:n viereen (oldkid.netistä).",
+     "Salasana peliisi (vapaaehtoinen) - jätä tyhjäksi, niin kuka tahansa voi liittyä.",
+     "Tällä pelillä on salasana. Kirjoita se liittyäksesi.",
+     "Väärä salasana - yritä uudelleen.",
+     "Tarkistetaan salasanaa...",
+     "Isäntä ei vastaa - yritä uudelleen.",
+     "Etsitään kisoja verkosta...",
+     "Oldkid.net Online Playstä on uudempi versio - hae se osoitteesta oldkid.net.",
+     "Oldkid.net Online Playn palvelimeen ei saada nyt yhteyttä.",
+     "TCP/IP-verkko ei toimi tässä tietokoneessa.",
+     "Isäntä ei vastaa.",
+     "Peli on täynnä.",
+     "Välilyönti", "Poista",
+     "Nimesi verkkokisoissa. Jätä tyhjäksi, niin käytetään tämän tietokoneen nimeä.",
+     "Saatavilla olevat pelit: %s"}
 };
 
 static char converted[RR_DISPLAY_TEXT_COUNT][512];
@@ -735,7 +853,8 @@ char *rr_display_text(RRDisplayText id)
 {
     if (id < 0 || id >= RR_DISPLAY_TEXT_COUNT) return "";
     if (!*converted[id]) {
-        const char *text = id >= RR_TEXT_SKY_FILTER_ROW ? race_view_translations[language][id - RR_TEXT_SKY_FILTER_ROW] :
+        const char *text = id >= RR_TEXT_NETCODE ? net_translations[language][id - RR_TEXT_NETCODE] :
+                           id >= RR_TEXT_SKY_FILTER_ROW ? race_view_translations[language][id - RR_TEXT_SKY_FILTER_ROW] :
                            id >= RR_TEXT_COURSE_MAP ? map_translations[language][id - RR_TEXT_COURSE_MAP] :
                            id >= RR_TEXT_SIREN ? siren_translations[language][id - RR_TEXT_SIREN] :
                            id >= RR_TEXT_LAN_SEARCHING ? lan_translations[language][id - RR_TEXT_LAN_SEARCHING] :
@@ -748,7 +867,8 @@ char *rr_display_text(RRDisplayText id)
                            id >= RR_TEXT_FRAME_LIMIT ? frame_translations[language][id - RR_TEXT_FRAME_LIMIT] :
                            id >= RR_TEXT_HIGH_RES_FONT ? font_translations[language][id - RR_TEXT_HIGH_RES_FONT] :
                            id >= RR_TEXT_HQ_MUSIC ? hq_translations[language][id - RR_TEXT_HQ_MUSIC] : translations[language][id];
-        const char *fallback = id >= RR_TEXT_SKY_FILTER_ROW ? race_view_translations[0][id - RR_TEXT_SKY_FILTER_ROW] :
+        const char *fallback = id >= RR_TEXT_NETCODE ? net_translations[0][id - RR_TEXT_NETCODE] :
+                               id >= RR_TEXT_SKY_FILTER_ROW ? race_view_translations[0][id - RR_TEXT_SKY_FILTER_ROW] :
                                id >= RR_TEXT_COURSE_MAP ? map_translations[0][id - RR_TEXT_COURSE_MAP] :
                                id >= RR_TEXT_SIREN ? siren_translations[0][id - RR_TEXT_SIREN] :
                                id >= RR_TEXT_LAN_SEARCHING ? lan_translations[0][id - RR_TEXT_LAN_SEARCHING] :

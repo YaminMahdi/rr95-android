@@ -1,3 +1,4 @@
+#include "../compat/okplay_bridge.h"
 #include <windows.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -32,7 +33,7 @@ void __cdecl ShowErrorMessage(const char *pszCaption, const char *pszFormat, ...
         pszCaption = g_pLocaleStrings[371];
     }
     PushDialogCursor();
-    MessageBox(g_dwMainWindow, szMessage, pszCaption, MB_ICONEXCLAMATION);
+    if (!rr95_okplay_notice(szMessage)) MessageBox(g_dwMainWindow, szMessage, pszCaption, MB_ICONEXCLAMATION);
     PopDialogCursor();
     SetFocus(hFocus);
 }

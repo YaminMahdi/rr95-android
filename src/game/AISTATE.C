@@ -1,4 +1,5 @@
 #include "../compat/lean_fix_bridge.h"
+#include "../compat/net_fixes_bridge.h"
 #include "../compat/native_120hz_bridge.h"
 #include "../compat/cop_aggression_bridge.h"
 #include "../compat/vibration_bridge.h"
@@ -958,7 +959,7 @@ char __fastcall ApplyRemoteRacerPrediction(struct Entity *pEntity, int *pForward
     }
     pState->nSnapForward += GetCameraScrollBase(pBike);
     if (!bPending) {
-        pPrediction = PredictRemoteRacerState(pBike->bSlot, g_dwFrameCounter);
+        pPrediction = PredictRemoteRacerState(pBike->bSlot, rr95_net_step(pBike->bSlot, g_dwFrameCounter)); rr95_net_pose(pBike->bSlot, pPrediction, g_dwFrameCounter, pBike->nRacerKind != -1);
         if (pPrediction) {
             pState->nSnapForward = pPrediction[2];
             pState->nSnapForward += GetCameraScrollBase(pBike);

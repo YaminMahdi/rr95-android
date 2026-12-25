@@ -1,3 +1,4 @@
+#include "../features/okplay.h"
 #include "display_options.h"
 #include "display_strings.h"
 #include "../compat/display_menu_bridge.h"
@@ -114,6 +115,7 @@ enum { LABEL_SKY = 0x7e000000, HELP_SKY, LABEL_SKY_STYLE, HELP_SKY_STYLE, LABEL_
        LABEL_RACE_COLORS, HELP_RACE_COLORS, LABEL_SKY_FILTER, HELP_SKY_FILTER,
        LABEL_DRAW_DISTANCE, HELP_DRAW_DISTANCE, LABEL_540P, LABEL_720P, LABEL_1080P, LABEL_LOOK_LAST = LABEL_1080P };
 enum { NATIVE_RESOLUTION_HELP = 73, NATIVE_LOW_RES = 88, NATIVE_HIGH_RES = 89 };
+enum { LABEL_NETCODE = 0x6b000010, HELP_NETCODE, LABEL_NETCODE_ORIGINAL, LABEL_NETCODE_ENHANCED, HELP_NETCODE_ENHANCED };
 enum { LABEL_COURSE_MAP = 0x7f000000, HELP_COURSE_MAP, LABEL_MAP_WHOLE, LABEL_MAP_RACE, HELP_MAP_WHOLE, HELP_MAP_RACE };
 enum { LABEL_ODOMETER = 0x7f000100, HELP_ODOMETER, LABEL_ODO_RIDDEN, LABEL_ODO_REMAINING };
 static const char *const odometer_words[6][4] = {
@@ -134,7 +136,7 @@ enum { POPUP_NONE, POPUP_WINDOW, POPUP_MONITOR, POPUP_SCALING, POPUP_LANGUAGE,
        POPUP_SOUND_MIX, POPUP_HQ_MUSIC, POPUP_FRAME_LIMIT, POPUP_ENGINE_SOUND, POPUP_HQ_EFFECTS,
        POPUP_WIDESCREEN, POPUP_MENU_ART, POPUP_HIGH_RES_FONT, POPUP_CUTSCENES, POPUP_SHOWROOM, POPUP_SKY,
        POPUP_RACE_PICTURE, POPUP_COPS, POPUP_BIKE_SHADOWS, POPUP_RESOLUTION, POPUP_REV_AT_START, POPUP_SIREN,
-       POPUP_RIDER_AGGRESSION, POPUP_COURSE_MAP, POPUP_CD_PLAYER };
+       POPUP_RIDER_AGGRESSION, POPUP_COURSE_MAP, POPUP_CD_PLAYER, POPUP_NETCODE };
 enum { CD_ROW_MODE = 1, CD_ROW_BIND, CD_ROW_NOISE, CD_ROW_SETTINGS, CD_ROW_SONG, CD_ROW_DONE, CD_ROWS };
 enum { MAX_OPTIONS = 19, BASE_OPTIONS = 6, FIRST_PAGE_OPTIONS = 8, POPUP_ROWS = 16, EDIT_ACTION = -3, STOP_COLUMNS = 4 };
 static const int opponent_stops[] = {0, 1, 3, 5, 10, 14, 20, 30, 50, 100, 150, 200, 250};
@@ -571,6 +573,8 @@ static char *look_text(uint32_t id)
 
 char *rr95_display_menu_text(uint32_t id)
 {
+    const char *okplay = rr95_okplay_menu_text(id);   /* Oldkid.net Online / LAN (brand names, every language) */
+    if (okplay) return (char *)okplay;
     if (id >= LABEL_SKY && id <= LABEL_LOOK_LAST) return look_text(id);
     if (id == LABEL_COURSE_MAP) return rr_display_text(RR_TEXT_COURSE_MAP);
     if (id == HELP_COURSE_MAP) return *error_text ? error_text : rr_display_text(RR_TEXT_COURSE_MAP_HELP);
@@ -628,6 +632,12 @@ char *rr95_display_menu_text(uint32_t id)
     if ((id >= LABEL_MIX && id < LABEL_MIX + MIX_ROWS) || (id >= HELP_MIX && id < HELP_MIX + MIX_ROWS) ||
         id == LABEL_MIX_DONE || id == HELP_MIX_DONE) return mix_text_for(id);
     if (id >= LABEL_OPPONENTS && id < LABEL_OPPONENTS_STOP + STOP_COUNT) return opponents_text(id);
+    if (id == LABEL_NETCODE) return rr_display_text(RR_TEXT_NETCODE);
+    if (id == HELP_NETCODE) return *error_text ? error_text : rr_display_text(RR_TEXT_NETCODE_HELP);
+    if (id == LABEL_NETCODE_ORIGINAL) return rr_display_text(RR_TEXT_NETCODE_ORIGINAL);
+    if (id == LABEL_NETCODE_ENHANCED) return rr_display_text(RR_TEXT_NETCODE_ENHANCED);
+    if (id == HELP_NETCODE_ENHANCED)
+        return rr_display_text(rr95_okplay_available() ? RR_TEXT_NETCODE_HELP : RR_TEXT_NETCODE_MISSING);
     if (id >= LABEL_OPTIONS && id <= HELP_OPTIONS_PAGE) {
         if (*error_text && (id == HELP_SKIP_INTRO || id == HELP_BACKGROUND_GAME || id == HELP_FEATURE_ERROR))
             return error_text;
@@ -875,6 +885,7 @@ static void prepare_categories(void)
     case RR_OPTIONS_ROOT:
         for (int i = 0; i < 4; ++i)
             option(&graphics[count++], RR95_OPTIONS_DISPLAY + i, RR95_OPTIONS_DISPLAY_HELP + i, open_category);
+        option(&graphics[count++], LABEL_NETCODE, HELP_NETCODE, open_feature);   /* (Online Play: its own page row) */
         option(&graphics[count++], LABEL_ACHIEVEMENTS, HELP_ACHIEVEMENTS, open_achievements);
         option(&graphics[count++], LABEL_LANGUAGE, HELP_LANGUAGE, open_language);
         break;
@@ -1092,7 +1103,7 @@ static void redraw_popup(void)
                  popup_kind == POPUP_SKIP_INTRO || popup_kind == POPUP_BACKGROUND_GAME || popup_kind == POPUP_ODOMETER ||
                  popup_kind == POPUP_WIDESCREEN || popup_kind == POPUP_MENU_ART || popup_kind == POPUP_HIGH_RES_FONT ||
                  popup_kind == POPUP_HQ_MUSIC || popup_kind == POPUP_ENGINE_SOUND || popup_kind == POPUP_HQ_EFFECTS ||
-                 popup_kind == POPUP_SIREN || popup_kind == POPUP_CD_PLAYER ||
+                 popup_kind == POPUP_SIREN || popup_kind == POPUP_NETCODE || popup_kind == POPUP_CD_PLAYER ||
                  popup_kind == POPUP_SKY || popup_kind == POPUP_RACE_PICTURE ||
                  popup_kind == POPUP_BIKE_SHADOWS || popup_kind == POPUP_RESOLUTION || popup_kind == POPUP_COURSE_MAP ?
                  feature_row :
@@ -1385,7 +1396,8 @@ static int __fastcall open_race_music(MenuControl *control)
 
 static bool feature_enabled(int kind)
 {
-    return kind == POPUP_SKIP_INTRO ? rr95_skip_intro_enabled() :
+    return kind == POPUP_NETCODE ? rr95_okplay_enabled() :
+           kind == POPUP_SKIP_INTRO ? rr95_skip_intro_enabled() :
            kind == POPUP_WIDESCREEN ? rr95_widescreen_enabled() :
            kind == POPUP_MENU_ART ? rr95_menu_art_enabled() :
            kind == POPUP_HIGH_RES_FONT ? rr95_sharp_text_enabled() :
@@ -1398,7 +1410,8 @@ static bool feature_enabled(int kind)
 
 static bool feature_select(int kind, bool enabled)
 {
-    return kind == POPUP_SKIP_INTRO ? rr95_skip_intro_select(enabled) :
+    return kind == POPUP_NETCODE ? rr95_okplay_select(enabled) :
+           kind == POPUP_SKIP_INTRO ? rr95_skip_intro_select(enabled) :
            kind == POPUP_WIDESCREEN ? rr95_widescreen_select(enabled) :
            kind == POPUP_MENU_ART ? rr95_menu_art_select(enabled) :
            kind == POPUP_HIGH_RES_FONT ? rr95_sharp_text_select(enabled) :
@@ -1411,7 +1424,8 @@ static bool feature_select(int kind, bool enabled)
 
 static int __fastcall open_feature(MenuControl *control)
 {
-    int kind = control->dwCtrlId == LABEL_SKIP_INTRO ? POPUP_SKIP_INTRO :
+    int kind = control->dwCtrlId == LABEL_NETCODE ? POPUP_NETCODE :
+               control->dwCtrlId == LABEL_SKIP_INTRO ? POPUP_SKIP_INTRO :
                control->dwCtrlId == RR95_OPTIONS_WIDESCREEN ? POPUP_WIDESCREEN :
                control->dwCtrlId == RR95_OPTIONS_MENU_ART ? POPUP_MENU_ART :
                control->dwCtrlId == RR95_OPTIONS_HIGH_RES_FONT ? POPUP_HIGH_RES_FONT :
@@ -1424,7 +1438,8 @@ static int __fastcall open_feature(MenuControl *control)
     begin(kind);
     if (kind == POPUP_HQ_MUSIC) rr95_hq_music_scan();
     if (kind == POPUP_HQ_EFFECTS) rr95_hq_effects_scan();
-    bool available = kind == POPUP_ENGINE_SOUND ? rr95_ps1_engines_available() :
+    bool available = kind == POPUP_NETCODE ? rr95_okplay_available() :
+                     kind == POPUP_ENGINE_SOUND ? rr95_ps1_engines_available() :
                      kind == POPUP_SIREN ? rr95_siren_3do_available() :
                      kind == POPUP_MENU_ART ? rr95_menu_art_available() :
                      kind == POPUP_HQ_EFFECTS ? rr95_hq_effects_available() :
@@ -1433,12 +1448,13 @@ static int __fastcall open_feature(MenuControl *control)
     row(0, 0, 0, help, false);
     row(1, kind == POPUP_ENGINE_SOUND ? LABEL_PC_SOUND : kind == POPUP_SIREN ? LABEL_PC_SIREN :
         kind == POPUP_HQ_MUSIC ? LABEL_HQ_ORIGINAL : kind == POPUP_HQ_EFFECTS ? LABEL_EFFECTS_ORIGINAL :
-        kind == POPUP_ODOMETER ? LABEL_ODO_RIDDEN : LABEL_OFF,
+        kind == POPUP_ODOMETER ? LABEL_ODO_RIDDEN : kind == POPUP_NETCODE ? LABEL_NETCODE_ORIGINAL : LABEL_OFF,
         1, kind == POPUP_ENGINE_SOUND ? HELP_PC_SOUND : kind == POPUP_SIREN ? HELP_PC_SIREN : help, true);
     row(2, kind == POPUP_ENGINE_SOUND ? LABEL_PS1_SOUND : kind == POPUP_SIREN ? LABEL_3DO_SIREN :
         kind == POPUP_HQ_MUSIC ? LABEL_HQ_HIGH : kind == POPUP_HQ_EFFECTS ? LABEL_EFFECTS_HIGH :
-        kind == POPUP_ODOMETER ? LABEL_ODO_REMAINING : LABEL_ON,
-        2, kind == POPUP_ENGINE_SOUND ? HELP_PS1_SOUND : kind == POPUP_SIREN ? HELP_3DO_SIREN : help, available);
+        kind == POPUP_ODOMETER ? LABEL_ODO_REMAINING : kind == POPUP_NETCODE ? LABEL_NETCODE_ENHANCED : LABEL_ON,
+        2, kind == POPUP_ENGINE_SOUND ? HELP_PS1_SOUND : kind == POPUP_SIREN ? HELP_3DO_SIREN :
+        kind == POPUP_NETCODE ? HELP_NETCODE_ENHANCED : help, available);
     show(3, feature_enabled(kind) && available ? 2 : 1);
     return 0;
 }
@@ -2079,14 +2095,15 @@ static int __fastcall activate(MenuControl *control)
     if (popup_kind == POPUP_SKIP_INTRO || popup_kind == POPUP_BACKGROUND_GAME || popup_kind == POPUP_ODOMETER ||
         popup_kind == POPUP_WIDESCREEN || popup_kind == POPUP_MENU_ART || popup_kind == POPUP_HIGH_RES_FONT ||
         popup_kind == POPUP_HQ_MUSIC || popup_kind == POPUP_ENGINE_SOUND || popup_kind == POPUP_HQ_EFFECTS ||
-        popup_kind == POPUP_SIREN) {
+        popup_kind == POPUP_SIREN || popup_kind == POPUP_NETCODE) {
         bool redraw_fonts = popup_kind == POPUP_HIGH_RES_FONT;
         if (!feature_select(popup_kind, action == 2)) {
             if (action == 2 && ((popup_kind == POPUP_HQ_MUSIC && !rr95_hq_music_available()) ||
                                 (popup_kind == POPUP_HQ_EFFECTS && !rr95_hq_effects_available()) ||
                                 (popup_kind == POPUP_MENU_ART && !rr95_menu_art_available()) ||
                                 (popup_kind == POPUP_ENGINE_SOUND && !rr95_ps1_engines_available()) ||
-                                (popup_kind == POPUP_SIREN && !rr95_siren_3do_available()))) {
+                                (popup_kind == POPUP_SIREN && !rr95_siren_3do_available()) ||
+                                (popup_kind == POPUP_NETCODE && !rr95_okplay_available()))) {
                 popup[2].bEnabled = false;
                 EnableWindow(popup[2].hWnd, FALSE);
                 SetFocus(popup[1].hWnd);

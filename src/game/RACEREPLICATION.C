@@ -1,4 +1,5 @@
 #include "../compat/fixed_math.h"
+#include "../compat/net_fixes_bridge.h"
 #include "../compat/upstream_declarations.h"
 #include <windows.h>
 
@@ -229,7 +230,7 @@ void __fastcall SyncRacerPosition(struct Entity *pEntity)
             pPacket->bHandoverPending = 1;
             SetWeaponHandoverPending(pBike->bSlot, 0);
         } else pPacket->bHandoverPending = 0;
-        BroadcastNetworkDirty(*(BYTE *)&nTag, (BYTE)pBike->bSlot);
+        BroadcastNetworkDirty(*(BYTE *)&nTag, (BYTE)pBike->bSlot); if (nKind == ENTITY_KIND_BIKE) rr95_net_truth(pBike->bSlot, g_dwFrameCounter, pPacket->nLane, pPacket->nRise, pPacket->nPosition);
     }
 }
 
@@ -518,7 +519,7 @@ void BroadcastPositionUpdates(void)
                 && RACER_IS_REMOTE(g_apRacers.apBikes[nClient])) {
                 NET_STAGE_FRAMES[nClient].bRecords = 0;
                 NET_STAGE_COUNTS[nClient] = 0;
-                if (g_nNetworkTransport != NETWORK_TRANSPORT_TAPI && (g_dwFrameCounter & 3) == 1)
+                if (g_nNetworkTransport != NETWORK_TRANSPORT_TAPI && (g_dwFrameCounter & 3) == rr95_net_owner_step())
                     ProcessNetworkQueueSlot(nClient);
                 if (FlushNetworkQueue(nClient)) ProcessNetworkQueueRider(nClient);
                 if (NET_STAGE_FRAMES[nClient].bRecords) FlushNetworkStageFrame(nClient);
@@ -1311,7 +1312,7 @@ void __fastcall HandleGameplayFrame(int nClient, const BYTE *pFrame)
             // Retail initializes only these four values and the timestamp, not the sample's derived fields or padding.
             memcpy(sample.anValues, &((struct RacerPositionPacket *)pDest)->nLane, RACER_POSITION_VALUE_BYTES);
             sample.dwFrame = ((struct RacerPositionPacket *)pDest)->dwFrame;
-            ProcessNetworkInput((signed char)pDest->bRacer, &sample);
+            rr95_net_stage_in((signed char)pDest->bRacer, &g_dwNetworkSampleStage); ProcessNetworkInput((signed char)pDest->bRacer, &sample); rr95_net_stage_out((signed char)pDest->bRacer, &g_dwNetworkSampleStage, (int)sample.dwFrame, sample.anValues[0], sample.anValues[3], g_dwFrameCounter);
             break;
         case NETWORK_RIDER_POS_TAG:
             pDest = g_abNetRecvRiderPos + pRecord->bRacer;

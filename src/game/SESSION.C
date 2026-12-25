@@ -1,5 +1,6 @@
 #include "../compat/lan_lobby_bridge.h"
 #include "../compat/lan_adapter_bridge.h"
+#include "../compat/okplay_bridge.h"
 #include "../compat/upstream_declarations.h"
 #include <windows.h>
 #include <stdarg.h>
@@ -338,7 +339,7 @@ DWORD __fastcall LobbyOpenHostTransportPopup(DWORD *pControl)
 {
     g_pfnLobbyPopupApplySelection = SelectHostTransport;
     g_QuickChatRegistryState.pfnCallback = LobbyOpenHostAiBikersPopup;
-    rr95_lan_transport_choices(&g_popupHostTransport[1].bEnabled, &g_popupHostTransport[3].bEnabled, &g_nNetworkTransport); ArrangeDialogControls(4, g_popupHostTransport, g_nNetworkTransport - LOBBY_TRANSPORT_BASE);
+    rr95_lan_transport_choices(&g_popupHostTransport[1].bEnabled, &g_popupHostTransport[3].bEnabled, &g_nNetworkTransport); ArrangeDialogControls(rr95_okplay_menu_rows(), (MenuControl *)rr95_okplay_popup(g_popupHostTransport, 1), rr95_okplay_focus(g_nNetworkTransport - LOBBY_TRANSPORT_BASE));
     return 0;
 }
 
@@ -347,7 +348,7 @@ DWORD __fastcall LobbyOpenHostTransportPopup(DWORD *pControl)
 // FUNCTION: ROADRASH 0x0042fce0
 void __fastcall SelectHostTransport(int nTransport)
 {
-    g_nNetworkTransport = nTransport + LOBBY_TRANSPORT_BASE;
+    g_nNetworkTransport = rr95_okplay_pick_host(nTransport) + LOBBY_TRANSPORT_BASE;
     if (g_nNetworkTransport == NETWORK_TRANSPORT_TAPI && StartHostSession())
         g_QuickChatRegistryState.pfnCallback = LobbyEnterCharacterScreen;
 }
@@ -476,7 +477,7 @@ DWORD __fastcall LobbyOpenJoinTransportPopup(DWORD *pControl)
 {
     g_pfnLobbyPopupApplySelection = OpenDialogWindow;
     g_QuickChatRegistryState.pfnCallback = LobbyEnterCharacterScreen;
-    rr95_lan_transport_choices(&g_popupJoinTransport[1].bEnabled, &g_popupJoinTransport[3].bEnabled, &g_nNetworkTransport); ArrangeDialogControls(4, g_popupJoinTransport, g_nNetworkTransport - LOBBY_TRANSPORT_BASE);
+    rr95_lan_transport_choices(&g_popupJoinTransport[1].bEnabled, &g_popupJoinTransport[3].bEnabled, &g_nNetworkTransport); ArrangeDialogControls(rr95_okplay_menu_rows(), (MenuControl *)rr95_okplay_popup(g_popupJoinTransport, 0), rr95_okplay_focus(g_nNetworkTransport - LOBBY_TRANSPORT_BASE));
     return 0;
 }
 
@@ -494,7 +495,7 @@ void __fastcall OpenDialogWindow(int nTransport)
     const char *pszPeer;
     int nResult;
 
-    g_nNetworkTransport = nTransport + LOBBY_TRANSPORT_BASE;
+    g_nNetworkTransport = rr95_okplay_pick(nTransport) + LOBBY_TRANSPORT_BASE;
     g_bHasJoinedNetwork = 1;
     if (ShowRosterDialog(g_nNetworkTransport)) {
         join.bClient = 0;

@@ -17,6 +17,7 @@
 <p align="center">
   <a href="#features"><b>Features</b></a> ·
   <a href="#play"><b>Play</b></a> ·
+  <a href="#online-play-build-with-okplay"><b>Online play</b></a> ·
   <a href="#roadmap"><b>Roadmap</b></a> ·
   <a href="#credits"><b>Credits</b></a>
 </p>
@@ -26,6 +27,10 @@
 rr95 is a source port of the 1996 PC game that runs on modern Windows, Linux and Android using the files from your own copy.
 It fixes long-standing bugs and adds widescreen racing at up to 120 FPS, modern controller support,
 and more ways to customize your rider and your races.
+
+**This fork, rr95-online**, is rr95 plus internet and LAN races through
+[Oldkid.net Online Play](https://github.com/Patrick-Working/okplay) (okplay): see
+[Online play: build with okplay](#online-play-build-with-okplay).
 
 ## Features
 
@@ -44,6 +49,7 @@ and more ways to customize your rider and your races.
 - **Controls:** Xbox and PlayStation controllers work out of the box with the Anniversary layout, vibration and matching on-screen button prompts. Use the taunt button to rile up a nearby rival.
 - **Touch:** on-screen steering stick, buttons or tilt control, with adjustable size, opacity, layout, auto-gas and vibration on Android.
 - **Saves:** preview each Big Game career's rider, bike, level and cash when you save or load.
+- **Online play:** race Mano-à-Mano over the internet or your LAN through [Oldkid.net Online Play](docs/ONLINE_PLAY.md), with smoother riders at internet delays. Optional.
 - **Gameplay:** choose colors for your biker and bike, then ride solo without a cop in sight or start behind 250 rivals itching for a fight. Beat them all to earn the *Crowd Control* achievement.
 
 #### Fixes and setup
@@ -140,6 +146,50 @@ Races run at up to 120 FPS, fill the screen edge to edge on phone shapes up to 2
 Android cannot play the MP4 videos from the 30th Anniversary Edition or the restored showroom videos. It plays the original AVI videos if your copy has them.
 
 See the [settings guide](docs/SETTINGS.md) for options and their defaults.
+
+## Online play: build with okplay
+
+rr95-online races Mano-à-Mano over the internet ("Oldkid.net Online") or your LAN ("Oldkid.net LAN") through
+okplay. rr95 doesn't contain okplay: it loads `okplay.dll` from its own folder when you turn online play on, so a
+newer `okplay.dll` (server changes, netcode fixes) needs no new rr95 build. Without `okplay.dll`, rr95 plays the
+original game's network modes.
+
+**1. Build rr95-online with okplay.** Follow [Build rr95 on Windows](docs/BUILDING.md), but take the source from
+this fork ([download it](https://github.com/Patrick-Working/rr95-online/archive/refs/heads/main.zip), or
+`git clone https://github.com/Patrick-Working/rr95-online.git`) and add `--with-okplay` to the build:
+
+```powershell
+python scripts/setup_tools.py
+python scripts/build.py --config Release --with-okplay
+```
+
+That also downloads the pinned `okplay.dll` from [okplay's GitHub release](https://github.com/Patrick-Working/okplay/releases),
+checks its SHA-256 and puts it beside `build\release\bin\rr95.exe` (`python scripts/get_okplay.py` does just
+that step). That's all - see step 4.
+
+**2. Or get `okplay.dll` yourself.** Any okplay with the game API works (okplay v0.8.9 / okplay.dll 0.3.17 or newer):
+
+- the newest on its own: [okplay.dll](https://github.com/Patrick-Working/okplay/releases/latest/download/okplay.dll),
+- in the [oldkid.net](https://oldkid.net/aoe2net/) download's `rr95` folder, or
+- build it: install [MSYS2](https://www.msys2.org/), then in an **MSYS2 MINGW32** shell:
+
+  ```sh
+  pacman -S --needed git mingw-w64-i686-gcc mingw-w64-i686-binutils
+  git clone https://github.com/Patrick-Working/okplay.git
+  cd okplay
+  bash env.sh                              # shows what it found
+  bash okplay/wsock/build_okplay_dll.sh    # makes okplay/wsock/bin/okplay/okplay.dll
+  ```
+
+**3. Put it beside rr95.** Copy `okplay.dll` into the folder with `rr95.exe`. An `okplay.ini` beside it is
+optional (every setting has a default); okplay's settings are listed in [docs/ONLINE_PLAY.md](docs/ONLINE_PLAY.md).
+
+**4. Race.** With `okplay.dll` there, online play is on: **Mano-à-Mano > Host** or **Join** shows **Oldkid.net
+Online** and **Oldkid.net LAN** (**Restroom > Options > Online Play > Original** switches it off). Hosts can set
+a password; everything is typed in the game, with keyboard or controller. More in
+[docs/ONLINE_PLAY.md](docs/ONLINE_PLAY.md).
+
+rr95-online races players of the Steam/GOG edition and the 1996 CD release who use okplay's `wsock32.dll`.
 
 ## Roadmap
 

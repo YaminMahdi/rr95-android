@@ -329,11 +329,15 @@ add_library(rr95_shim OBJECT
     src/features/build_info.c src/features/save_slots.c src/features/panel_kit.c src/features/panel_input.c src/features/save_screen.c src/features/grudges.c src/features/grudge_sheet.c
     src/features/rider_livery.c src/features/rider_colors.c src/features/rider_colors_race.c src/features/rider_colors_screen.c
     src/features/achievements.c src/features/achievements_race.c src/features/achievements_runtime.c src/features/achievements_screen.c
-    src/features/lan_adapter.c src/features/lan_lobby.c src/features/lan_lobby_screen.c src/features/course_map.c
+    src/features/lan_adapter.c src/features/lan_lobby.c src/features/lan_lobby_screen.c src/features/okplay.c src/features/net_fixes.c src/features/osk.c src/features/course_map.c
     src/features/course_map_layer.c
 )
 target_link_libraries(rr95_shim PRIVATE rr95_api SDL3::SDL3)
 target_include_directories(rr95_shim PRIVATE "${RR95_GAME_DIR}" "${RR95_GENERATED_DIR}")
+# The Winsock import slots that send the game's sockets through okplay.dll.
+if(NOT RR95_POSIX)
+    target_sources(rr95_shim PRIVATE src/features/okplay_net.c)
+endif()
 # POSIX builds always draw through the portable layer; its GDI entry points come with rr95_posix.
 if(RR95_PORTABLE_GDI OR RR95_POSIX)
     target_sources(rr95_shim PRIVATE src/features/menu_fonts.c)
@@ -1098,6 +1102,10 @@ if(BUILD_TESTING)
     rr95_add_unit_test(rr95_lan_adapter_tests NAME lan_adapter SOURCES tests/lan_adapter.c src/features/lan_adapter.c
         LIBRARIES rr95_settings ws2_32 iphlpapi ARGS "${CMAKE_CURRENT_BINARY_DIR}/lan-adapter.ini")
     rr95_add_unit_test(rr95_lan_lobby_tests NAME lan_lobby SOURCES tests/lan_lobby.c src/features/lan_lobby.c)
+    rr95_add_unit_test(rr95_net_fixes_tests NAME net_fixes SOURCES tests/net_fixes.c src/features/net_fixes.c)
+    rr95_add_unit_test(rr95_osk_tests NAME osk SOURCES tests/osk.c src/features/osk.c)
+    set_source_files_properties(tests/osk.c src/features/osk.c PROPERTIES COMPILE_OPTIONS -Werror)
+    set_source_files_properties(tests/net_fixes.c src/features/net_fixes.c PROPERTIES COMPILE_OPTIONS -Werror)
 
     rr95_add_unit_test(rr95_clouds_tests NAME clouds SOURCES tests/clouds.c src/features/clouds.c
         LIBRARIES rr95_settings user32 ARGS "${CMAKE_CURRENT_BINARY_DIR}/clouds-test")
