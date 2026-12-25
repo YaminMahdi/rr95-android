@@ -3,7 +3,7 @@
     <cloud-backup>
         <include domain="file" path="rr95/rr95.ini" />
         <include domain="file" path="rr95/achievements.ini" />
-    <include domain="file" path="rr95/saves" />
+        <include domain="file" path="rr95/saves" />
     </cloud-backup>
     <device-transfer>
         <include domain="file" path="rr95" />
