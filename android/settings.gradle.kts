@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "rr95"
+rootProject.name = "rr95-android"
 include(":app")
