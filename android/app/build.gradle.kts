@@ -144,5 +144,13 @@ androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(packPortFiles, PackPortFiles::assets)
         variant.sources.assets?.addGeneratedSourceDirectory(packBundledGame, PackBundledGame::assets)
+        // Road_Rash_v1.1.0-release.apk
+        variant.outputs.forEach {
+            val output = it as com.android.build.api.variant.impl.VariantOutputImpl
+            val projectName = rootProject.name.replace(" ", "_")
+            val version = output.versionName.get()
+            val buildType = variant.name
+            output.outputFileName = "${projectName}_v$version-$buildType.apk"
+        }
     }
 }

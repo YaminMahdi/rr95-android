@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "rr95-android"
+rootProject.name = "Road Rash"
 include(":app")
