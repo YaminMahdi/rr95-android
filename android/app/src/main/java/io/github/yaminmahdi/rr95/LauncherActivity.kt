@@ -65,7 +65,12 @@ class LauncherActivity : Activity() {
 
     private fun showState(message: String? = null) {
         val ready = files.find() != null
-        status.text = message ?: getString(if (ready) R.string.files_ready else R.string.files_needed)
+        val missing = if (ready) null else files.missingFromShared()
+        status.text = message ?: when {
+            ready -> getString(R.string.files_ready)
+            missing != null -> getString(R.string.files_missing, missing)
+            else -> getString(R.string.files_needed)
+        }
         progress.visibility = View.GONE
         folder.isEnabled = true
         file.isEnabled = true

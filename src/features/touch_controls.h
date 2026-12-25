@@ -24,7 +24,8 @@ void rr95_touch_shutdown(void);
 bool rr95_touch_event(const RREvent *event);
 void rr95_touch_pump(void);
 uint32_t rr95_touch_poll(uint32_t input);
-void rr95_touch_focus(bool focused);
+/* pausing: another feature already asked the race to pause for this change. */
+void rr95_touch_focus(bool focused, bool pausing);
 /* The text in the game's language and character set, valid until the language changes. */
 const char *rr95_touch_text(RRTouchText text);
 /* Test only: a finger at a point given in thousandths of the screen, down for hold_ms. */

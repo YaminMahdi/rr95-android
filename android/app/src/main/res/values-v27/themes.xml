@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Draws beside a camera cutout too, where Android would otherwise leave a black strip. -->
+    <style name="Theme.RR95" parent="Theme.RR95.Base">
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

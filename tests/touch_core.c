@@ -13,6 +13,7 @@ static const RRTouchView phone = {2400, 1080, 132, 0, 0, 0, 2.625f, 480, 1920};
 static const RRTouchView tablet = {2560, 1600, 0, 0, 0, 0, 2.0f, 213, 2347};
 static const RRTouchView small = {854, 480, 0, 0, 0, 0, 1.5f, 107, 747};
 static const RRTouchView ipad = {2048, 1536, 0, 0, 0, 0, 2.0f, 0, 2048};
+static const RRTouchView split = {800, 1080, 0, 0, 0, 0, 2.625f, 0, 800};
 
 static RRTouch touch;
 
@@ -43,7 +44,7 @@ static RRTouchDrive drive(uint64_t now)
 /* Every layout stays on screen, clear of the cutout, with no two controls overlapping. */
 static void layouts(void)
 {
-    static const RRTouchView *const views[] = {&phone, &tablet, &small, &ipad};
+    static const RRTouchView *const views[] = {&phone, &tablet, &small, &ipad, &split};
     for (size_t v = 0; v < sizeof views / sizeof *views; ++v) {
         for (int size = RR_TOUCH_SIZE_MIN; size <= 130; size += 10) {
             for (int hand = 0; hand < 2; ++hand) {
@@ -220,6 +221,9 @@ static void commands(void)
         CHECK(lift(1, pills[i].control, 1450) == pills[i].command);
     }
     CHECK(rr_touch_owns(&touch, 1200, 300));
+    begin(&split, RR_TOUCH_MODE_PAUSED);
+    CHECK(at(RR_TOUCH_RESUME).x - at(RR_TOUCH_RESUME).rx > 0 && at(RR_TOUCH_QUIT).x + at(RR_TOUCH_QUIT).rx < split.width);
+    begin(&phone, RR_TOUCH_MODE_PAUSED);
 
     rr_touch_set_game(&touch, &(RRTouchGame){RR_TOUCH_MODE_MENU, false, false}, 1500);
     CHECK(!rr_touch_owns(&touch, 1200, 540));

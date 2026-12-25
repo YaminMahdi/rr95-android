@@ -32,7 +32,8 @@ class GameActivity : SDLActivity() {
         }
         requestFastestRefreshRate()
         super.onCreate(savedInstanceState)
-        hideSystemBars()
+        // With no libraries SDL is showing its error message, and there is no content to lay out yet.
+        if (!mBrokenLibraries) hideSystemBars()
     }
 
     override fun loadLibraries() {
@@ -60,7 +61,14 @@ class GameActivity : SDLActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideSystemBars()
+        if (hasFocus && !mBrokenLibraries) hideSystemBars()
+    }
+
+    /** The game has a new window; see ask_for_insets in platform_sdl3.c. */
+    override fun onUnhandledMessage(command: Int, param: Any?): Boolean {
+        if (command != COMMAND_USER) return super.onUnhandledMessage(command, param)
+        window.decorView.requestApplyInsets()
+        return true
     }
 
     override fun onDestroy() {

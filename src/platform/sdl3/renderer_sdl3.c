@@ -31,6 +31,7 @@ struct RRSurface {
 
 typedef struct SpriteLayer {
     SDL_Texture *texture;
+    const uint32_t *pixels;
     uint32_t width, height, count;
     uint64_t generation;
     SDL_Vertex vertices[RR_SPRITE_LIMIT * 4];
@@ -1029,6 +1030,21 @@ static RRStatus renderer_set_vsync(RRRenderer *renderer, bool enabled)
                                                                                            : fail_sdl(renderer, "SDL_SetRenderVSync");
 }
 
+static bool sprite_texture(RRRenderer *renderer, SpriteLayer *own, uint32_t width, uint32_t height)
+{
+    SDL_Texture *texture = SDL_CreateTexture(renderer->renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC,
+                                             (int)width, (int)height);
+    if (!texture) return false;
+    /* Straight alpha: SDL's software triangles know no premultiplied blending. */
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+    SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
+    if (own->texture) SDL_DestroyTexture(own->texture);
+    own->texture = texture;
+    own->width = width;
+    own->height = height;
+    return true;
+}
+
 static RRStatus renderer_sprites_set(RRRenderer *renderer, uint32_t index, const RRSpriteLayer *layer)
 {
     if (!renderer || index >= RR_SPRITE_LAYERS) return RR_ERROR_ARGUMENT;
@@ -1042,18 +1058,8 @@ static RRStatus renderer_sprites_set(RRRenderer *renderer, uint32_t index, const
         layer->width > 8192 || layer->height > 8192)
         return fail(renderer, RR_ERROR_ARGUMENT, "invalid sprite layer");
     bool fresh = !own->texture || own->width != layer->width || own->height != layer->height;
-    if (fresh) {
-        SDL_Texture *texture = SDL_CreateTexture(renderer->renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC,
-                                                 (int)layer->width, (int)layer->height);
-        if (!texture) return fail_sdl(renderer, "sprite texture");
-        /* Straight alpha: SDL's software triangles know no premultiplied blending. */
-        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
-        if (own->texture) SDL_DestroyTexture(own->texture);
-        own->texture = texture;
-        own->width = layer->width;
-        own->height = layer->height;
-    }
+    if (fresh && !sprite_texture(renderer, own, layer->width, layer->height)) return fail_sdl(renderer, "sprite texture");
+    own->pixels = layer->pixels;
     if (fresh || own->generation != layer->generation) {
         if (!SDL_UpdateTexture(own->texture, NULL, layer->pixels, (int)(layer->width * 4)))
             return fail_sdl(renderer, "sprite pixels");
@@ -1077,6 +1083,35 @@ static RRStatus renderer_sprites_set(RRRenderer *renderer, uint32_t index, const
     return RR_OK;
 }
 
+static RRStatus renderer_restore(RRRenderer *renderer)
+{
+    if (!renderer) return RR_ERROR_ARGUMENT;
+    int vsync = 0;
+    if (renderer->renderer) SDL_GetRenderVSync(renderer->renderer, &vsync);
+    rr_wide_presenter_destroy(renderer->wide);
+    /* This takes every texture with it. */
+    SDL_DestroyRenderer(renderer->renderer);
+    renderer->texture = renderer->overlay = renderer->toast = NULL;
+    renderer->overlay_shown = renderer->overlay_held = renderer->toast_shown = false;
+    for (int i = 0; i < RR_SPRITE_LAYERS; ++i) renderer->sprites[i].texture = NULL;
+    renderer->renderer = SDL_CreateRenderer(rr_platform_sdl3_window_handle(renderer->window), NULL);
+    RRStatus status = renderer->renderer ? RR_OK : fail_sdl(renderer, "SDL_CreateRenderer");
+    renderer->wide = rr_wide_presenter_create(renderer->renderer);
+    if (!renderer->wide) return fail(renderer, RR_ERROR_MEMORY, "out of memory");
+    if (status != RR_OK) return status;
+    RRRenderMode mode = renderer->mode;
+    status = apply_mode(renderer, &mode);
+    if (status != RR_OK) return status;
+    SDL_SetRenderVSync(renderer->renderer, vsync);
+    for (int i = 0; i < RR_SPRITE_LAYERS; ++i) {
+        SpriteLayer *own = &renderer->sprites[i];
+        if (own->count && (!sprite_texture(renderer, own, own->width, own->height) ||
+                           !SDL_UpdateTexture(own->texture, NULL, own->pixels, (int)(own->width * 4))))
+            return fail_sdl(renderer, "sprite texture");
+    }
+    return RR_OK;
+}
+
 static const RRRendererApi api = {
     renderer_initialize, renderer_shutdown, renderer_last_error, renderer_set_mode,
     renderer_format_info, surface_create, surface_destroy, surface_query, surface_map,
@@ -1087,7 +1122,7 @@ static const RRRendererApi api = {
     renderer_set_presentation, renderer_output_size, renderer_menu_rect, renderer_window_to_control,
     renderer_overlay_set_menu, renderer_overlay_hold,
     renderer_window_to_output, renderer_toast_set, renderer_picture_rect, renderer_present_twin,
-    renderer_set_vsync, renderer_sprites_set,
+    renderer_set_vsync, renderer_sprites_set, renderer_restore,
 };
 
 const RRRendererApi *rr_renderer_sdl3(void)

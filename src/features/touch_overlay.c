@@ -469,6 +469,7 @@ void rr95_touch_panel_show(const RRTouchOptions *options, bool vibration, const 
 {
     if (!g_shim.renderer || !g_shim.renderer_api->sprites_set || unit <= 0) return;
     unit = fminf(unit * 1.08f, (view->height - view->inset_top - view->inset_bottom) / (PANEL_TALL + 8));
+    unit = fminf(unit, (view->width - view->inset_left - view->inset_right) / (PANEL_WIDE + 8));
     int width = (int)(PANEL_WIDE * unit), height = (int)(PANEL_TALL * unit);
     float left = floorf((view->width - (float)width) / 2), top = floorf((view->height - (float)height) / 2);
     bool same = panel.shown && !memcmp(options, &panel.options, sizeof *options) && vibration == panel.vibration &&
@@ -507,6 +508,11 @@ void rr95_touch_panel_hide(void)
     panel.shown = panel.dragging = false;
     if (g_shim.renderer && g_shim.renderer_api->sprites_set) g_shim.renderer_api->sprites_set(g_shim.renderer, PANEL_LAYER, NULL);
     shim_mark_display_dirty();
+}
+
+void rr95_touch_panel_release(void)
+{
+    panel.dragging = false;
 }
 
 static RRTouchPanelAction slide(float x, RRTouchOptions *options)

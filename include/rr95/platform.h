@@ -83,7 +83,8 @@ typedef enum RREventType {
     RR_EVENT_TOUCH_DOWN,
     RR_EVENT_TOUCH_MOVE,
     RR_EVENT_TOUCH_UP,
-    RR_EVENT_TOUCH_CANCEL
+    RR_EVENT_TOUCH_CANCEL,
+    RR_EVENT_GRAPHICS_LOST /* The renderer must be restored before it can draw again. */
 } RREventType;
 
 typedef enum RRMouseButton {

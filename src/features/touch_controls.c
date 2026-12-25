@@ -50,6 +50,13 @@ static float tilt;
 static TestPress presses[TEST_PRESSES];
 static int press_count;
 
+/* On Android the left mouse button also sends touches, so its clicks stop at the controls too. */
+#ifdef __ANDROID__
+enum { MOUSE_TOUCHES = 1 };
+#else
+enum { MOUSE_TOUCHES = 0 };
+#endif
+
 static uint64_t now_ms(void)
 {
     return g_shim.platform && g_shim.platform_api ? g_shim.platform_api->ticks_ms(g_shim.platform) : GetTickCount64();
@@ -274,10 +281,8 @@ static void finger(const RREvent *event, uint64_t now)
     int64_t id = event->data.touch.id;
     float x = event->data.touch.x, y = event->data.touch.y;
     if (event->type == RR_EVENT_TOUCH_DOWN) {
-        if (!fingers_last) {
-            fingers_last = true;
-            rr_input_source_set_touch(true);
-        }
+        fingers_last = true;
+        rr_input_source_set_touch(true);
         refresh(now);
     }
     if (panel_open) {
@@ -331,7 +336,9 @@ bool rr95_touch_event(const RREvent *event)
     case RR_EVENT_TOUCH_CANCEL: finger(event, now_ms()); return true;
     case RR_EVENT_MOUSE_MOVE: return event->data.motion.from_touch && click(event);
     case RR_EVENT_MOUSE_DOWN:
-    case RR_EVENT_MOUSE_UP: return event->data.button.from_touch && click(event);
+    case RR_EVENT_MOUSE_UP:
+        return (event->data.button.from_touch || (MOUSE_TOUCHES && event->data.button.button == RR_MOUSE_LEFT)) &&
+               click(event);
     case RR_EVENT_KEY_DOWN:
         if (panel_open || editing) {
             if (event->data.key.key == RR_KEY_ESCAPE) {
@@ -359,23 +366,26 @@ bool rr95_touch_event(const RREvent *event)
     }
 }
 
-void rr95_touch_focus(bool focused)
+void rr95_touch_focus(bool focused, bool pausing)
 {
     rr_touch_release_all(&touch);
+    rr95_touch_panel_release();
     click_owned = false;
 #ifdef __ANDROID__
-    /* A call or the home screen should not cost the race. */
-    if (!focused && started && (touch.game.mode == RR_TOUCH_MODE_RIDE || touch.game.mode == RR_TOUCH_MODE_WALK) &&
+    /* A call or the home screen should not cost the race. A second Escape would resume it. */
+    if (!focused && !pausing && started && (touch.game.mode == RR_TOUCH_MODE_RIDE || touch.game.mode == RR_TOUCH_MODE_WALK) &&
         g_dwRaceLoopActive && !g_bGamePaused && g_dwGameMode != GAME_MODE_NETWORK)
         race_key(VK_ESCAPE);
 #else
     (void)focused;
+    (void)pausing;
 #endif
 }
 
 /* --- driving ---------------------------------------------------------------------------------- */
 
-static void read_tilt(uint64_t now)
+/* The sensor costs battery, so it only runs while it steers. */
+static void power_tilt(uint64_t now)
 {
     bool wanted = shown() && touch.options.steering == RR_TOUCH_STEER_TILT && touch.game.mode == RR_TOUCH_MODE_RIDE;
     if (wanted != tilting && g_shim.platform_api->tilt_enable) {
@@ -385,6 +395,11 @@ static void read_tilt(uint64_t now)
         if (g_shim.platform_api->tilt_enable(g_shim.platform, wanted) != RR_OK && wanted)
             shim_log("touch: this device has no tilt sensor");
     }
+}
+
+static void read_tilt(uint64_t now)
+{
+    power_tilt(now);
     float degrees = 0;
     if (!tilting || g_shim.platform_api->tilt_read(g_shim.platform, &degrees) != RR_OK) degrees = 0;
     /* Smooth hand tremor without adding noticeable delay. */
@@ -472,7 +487,15 @@ void rr95_touch_pump(void)
     static int drawn_nitro = -1;
     uint64_t now = now_ms();
     RRTouchMode before = touch.game.mode;
+    bool known = screen_known;
     refresh(now);
+    if (!known && screen_known && !screen.available && fingers_last) {
+        /* A television: controls wait for a first touch that may never come. */
+        fingers_last = false;
+        rr_input_source_set_touch(false);
+        refresh(now);
+    }
+    power_tilt(now);
     test_presses(now);
     if (touch.game.mode != before) shim_trace("touch: mode %d", (int)touch.game.mode);
     if (!screen_known) return;

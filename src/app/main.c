@@ -381,8 +381,8 @@ static void controller_focus(bool focused)
     rr95_race_pause_focus(focused);
     rr95_race_pause_pad_focus(pad);
     rr95_native120_focus(pad);
-    rr95_background_play_focus(focused);
-    rr95_touch_focus(focused);
+    bool pausing = rr95_background_play_focus(focused);
+    rr95_touch_focus(focused, pausing);
 }
 
 int main(int argc, char **argv)

@@ -17,6 +17,9 @@ class GameFiles(private val context: Context) {
     /** The folder to play from, or null while the game files are missing. */
     fun find(): File? = listOfNotNull(imported, shared).firstOrNull { missingFrom(it) == null }
 
+    /** The first thing still missing from a folder the player has started to copy over USB, or null. */
+    fun missingFromShared(): String? = shared?.takeIf { !it.list().isNullOrEmpty() }?.let(::missingFrom)
+
     companion object {
         /** What rr95 itself checks before it starts; see required_files in src/app/game_folder.c. */
         val REQUIRED_FILES = listOf(

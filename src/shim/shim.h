@@ -187,6 +187,7 @@ void shim_registry_shutdown(void);
 
 void shim_pump_platform_events(void);
 void shim_present_if_dirty(void);
+void shim_restore_graphics(void); /* After the graphics device was lost. */
 void shim_mark_display_dirty(void);
 RRSurface *shim_ddraw_surface_backend(void *iface);
 void shim_twin_sync(void *surface, const RECT *rect, uint8_t tag);

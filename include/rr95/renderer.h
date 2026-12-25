@@ -373,8 +373,12 @@ typedef struct RRRendererApi {
     RRStatus (*present_twin)(RRRenderer *, RRSurface *frame, const RRTwinFrame *twin, RRTwinCheck *check);
     /* Optional: wait for the display refresh before showing each frame. */
     RRStatus (*set_vsync)(RRRenderer *, bool enabled);
-    /* Replaces one of RR_SPRITE_LAYERS overlay layers, drawn in order over everything; NULL hides it. */
+    /* Replaces one of RR_SPRITE_LAYERS overlay layers, drawn in order over everything; NULL hides it.
+     * The layer's pixels must stay valid while it is shown. */
     RRStatus (*sprites_set)(RRRenderer *, uint32_t layer, const RRSpriteLayer *);
+    /* Optional: rebuild everything a lost graphics device took. The video overlay and the toast stay hidden
+     * until they are set again. */
+    RRStatus (*restore)(RRRenderer *);
 } RRRendererApi;
 
 #ifdef __cplusplus

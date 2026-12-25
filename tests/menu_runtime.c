@@ -207,6 +207,7 @@ void shim_trace(const char *format, ...) { (void)format; }
 void shim_not_implemented(const char *function, const char *detail) { (void)function; (void)detail; }
 void shim_present_if_dirty(void) {}
 void shim_mark_display_dirty(void) {}
+void shim_restore_graphics(void) {}
 void shim_joystick_pump(void) {}
 void shim_joystick_event(const RREvent *event) { (void)event; }
 void shim_mci_pump(void) {}
@@ -1161,6 +1162,80 @@ static void test_mixer_native_batch(MenuControl *row)
     g_shim.platform_api = previous_platform;
 }
 
+static RREvent press_events[2];
+static float finger_density;
+
+static RRStatus press_poll_event(RRPlatform *platform, RREvent *out, bool *has_event)
+{
+    (void)platform;
+    *has_event = mixer_event_index < 2;
+    if (*has_event) *out = press_events[mixer_event_index++];
+    return RR_OK;
+}
+
+static RRStatus press_window_to_logical(RRRenderer *renderer, float x, float y, float *out_x, float *out_y)
+{
+    (void)renderer;
+    *out_x = x / 2;
+    *out_y = y / 2;
+    return RR_OK;
+}
+
+static RRStatus press_screen(RRWindow *window, RRTouchScreen *out)
+{
+    (void)window;
+    *out = (RRTouchScreen){.width = 1280, .height = 960, .density = finger_density, .available = true};
+    return RR_OK;
+}
+
+static HWND pressed_by(float x, float y, bool finger)
+{
+    MSG msg;
+    HWND hit = NULL;
+    press_events[0] = (RREvent){.type = RR_EVENT_MOUSE_DOWN, .data.button = {RR_MOUSE_LEFT, x, y, finger}};
+    press_events[1] = (RREvent){.type = RR_EVENT_MOUSE_UP, .data.button = {RR_MOUSE_LEFT, x, y, finger}};
+    mixer_event_index = 0;
+    shim_pump_platform_events();
+    while (PeekMessageA(&msg, NULL, WM_MOUSEFIRST, WM_MOUSELAST, PM_REMOVE)) {
+        if (msg.message == WM_LBUTTONDOWN) hit = msg.hwnd;
+        if (msg.message == WM_LBUTTONUP) CHECK(msg.hwnd == hit);
+    }
+    return hit;
+}
+
+/* A finger between menu buttons presses the nearest one within reach; a mouse presses what it points at. */
+static void test_finger_aim(void)
+{
+    const RRPlatformApi *previous_platform = g_shim.platform_api;
+    const RRRendererApi *previous_renderer = g_shim.renderer_api;
+    RRRenderer *previous = g_shim.renderer;
+    RRPlatformApi platform = *previous_platform;
+    platform.poll_event = press_poll_event;
+    platform.touch_screen = press_screen;
+    RRRendererApi renderer = {.window_to_logical = press_window_to_logical};
+    g_shim.platform_api = &platform;
+    g_shim.renderer_api = &renderer;
+    g_shim.renderer = (RRRenderer *)(uintptr_t)1;
+    HWND upper = CreateWindowExA(0, "RashButton", "", WS_CHILD | WS_VISIBLE, 520, 20, 100, 20, g_dwMainWindow, NULL, NULL, NULL);
+    HWND lower = CreateWindowExA(0, "RashButton", "", WS_CHILD | WS_VISIBLE, 520, 60, 100, 20, g_dwMainWindow, NULL, NULL, NULL);
+    CHECK(upper && lower);
+    finger_density = 1;
+    CHECK(pressed_by(1100, 60, true) == upper && pressed_by(1100, 60, false) == upper);
+    CHECK(pressed_by(1100, 90, true) == upper && pressed_by(1100, 90, false) == g_dwMainWindow);
+    CHECK(pressed_by(1100, 112, true) == lower);
+    CHECK(pressed_by(1030, 140, true) == lower && pressed_by(1028, 172, true) == lower);
+    CHECK(pressed_by(1100, 200, true) == g_dwMainWindow);
+    finger_density = 2;
+    CHECK(pressed_by(1100, 200, true) == lower);
+    EnableWindow(lower, FALSE);
+    CHECK(pressed_by(1100, 200, true) == g_dwMainWindow);
+    DestroyWindow(upper);
+    DestroyWindow(lower);
+    g_shim.renderer = previous;
+    g_shim.renderer_api = previous_renderer;
+    g_shim.platform_api = previous_platform;
+}
+
 static void test_mixer_mouse(void)
 {
     const char *names[] = {"Mute", "Master volume", "Interface volume", "Game music", "Sound effects",
@@ -1477,6 +1552,7 @@ int main(int argc, char **argv)
     } else {
         test_result_rows();
         test_quick_chat_cursor();
+        test_finger_aim();
         test_mixer_mouse();
         test_selector_rendering();
         test_language_selector();

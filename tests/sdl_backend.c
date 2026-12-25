@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "../src/platform/sdl3/platform_sdl3.h"
+#include "../src/platform/sdl3/tilt.h"
 #include "../src/platform/window_place.h"
 #include "../src/renderer/wide_layout.h"
 #include "../src/renderer/detail_art.h"
@@ -21,6 +22,23 @@ static bool next_event(const RRPlatformApi *platform_api, RRPlatform *platform, 
 {
     bool has_event = false;
     return platform_api->poll_event(platform, event, &has_event) == RR_OK && has_event;
+}
+
+/* Gravity as a phone and a sideways tablet feel it, screen upright and its right edge 30 degrees down. */
+static void test_tilt(void)
+{
+    static const SDL_DisplayOrientation turns[4] = {SDL_ORIENTATION_PORTRAIT, SDL_ORIENTATION_LANDSCAPE,
+                                                    SDL_ORIENTATION_PORTRAIT_FLIPPED, SDL_ORIENTATION_LANDSCAPE_FLIPPED};
+    const float right = -4.905f, up = 8.496f;
+    /* The same pull along the device's own axes after each quarter turn of the picture. */
+    const float felt[4][3] = {{right, up, 0}, {up, -right, 0}, {-right, -up, 0}, {-up, right, 0}};
+    for (int natural = 0; natural < 2; ++natural)
+        for (int turn = 0; turn < 4; ++turn) {
+            float degrees = rr_tilt_degrees(felt[turn], turns[natural], turns[(natural + turn) % 4]);
+            CHECK(degrees > 29.9f && degrees < 30.1f);
+        }
+    const float leaning_back[3] = {0, 4.905f, 8.496f};
+    CHECK(SDL_fabsf(rr_tilt_degrees(leaning_back, SDL_ORIENTATION_LANDSCAPE, SDL_ORIENTATION_LANDSCAPE)) < 0.1f);
 }
 
 typedef struct AudioProbe {
@@ -1114,14 +1132,31 @@ int main(int argc, char **argv)
     memset(&injected, 0, sizeof injected);
     injected.type = SDL_EVENT_QUIT;
     CHECK(SDL_PushEvent(&injected));
+    injected.type = SDL_EVENT_RENDER_DEVICE_RESET;
+    CHECK(SDL_PushEvent(&injected));
+    injected.type = SDL_EVENT_WINDOW_RESTORED;
+    injected.window.windowID = SDL_GetWindowID(rr_platform_sdl3_window_handle(window));
+    CHECK(SDL_PushEvent(&injected));
     RREvent event;
-    bool saw_key = false, saw_quit = false;
+    bool saw_key = false, saw_quit = false, saw_lost = false;
+    int exposes = 0;
     for (int i = 0; i < 64 && next_event(platform_api, platform, &event); ++i) {
         if (event.type == RR_EVENT_KEY_DOWN && event.data.key.key == RR_KEY_RETURN) saw_key = !event.data.key.from_pad;
         if (event.type == RR_EVENT_QUIT) saw_quit = true;
+        if (event.type == RR_EVENT_GRAPHICS_LOST) saw_lost = true;
+        if (event.type == RR_EVENT_WINDOW_EXPOSE && saw_quit) ++exposes;
     }
     CHECK(saw_key);
     CHECK(saw_quit);
+    CHECK(saw_lost);
+    CHECK(exposes);
+    /* A restored window is drawn again for a moment, then left alone. */
+    exposes = 0;
+    for (Uint64 start = SDL_GetTicks(); SDL_GetTicks() - start < 1800; SDL_Delay(5))
+        while (next_event(platform_api, platform, &event))
+            if (event.type == RR_EVENT_WINDOW_EXPOSE) ++exposes;
+    CHECK(exposes >= 3 && exposes <= 16);
+    CHECK(!next_event(platform_api, platform, &event));
     CHECK(rr_platform_sdl3_inject_key(platform, window, RR_KEY_ESCAPE, true, true) == RR_OK);
     CHECK(rr_platform_sdl3_inject_key(platform, window, RR_KEY_TAB, true, false) == RR_OK);
     int pad_escapes = 0, typed_tabs = 0;
@@ -1132,6 +1167,7 @@ int main(int argc, char **argv)
     }
     CHECK(pad_escapes == 1 && typed_tabs == 1);
 
+    test_tilt();
     test_default_window(platform_api, platform);
     test_audio();
     test_scaling(platform_api, platform, renderer_api, directory);

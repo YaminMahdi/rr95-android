@@ -17,6 +17,7 @@ void shim_joystick_pump(void) {}
 void shim_joystick_event(const RREvent *event) { (void)event; }
 void shim_mci_pump(void) {}
 void shim_mark_display_dirty(void) {}
+void shim_restore_graphics(void) {}
 void shim_present_if_dirty(void) {}
 void shim_trace(const char *format, ...) { (void)format; }
 static RRStatus poll(RRPlatform *platform, RREvent *event, bool *has_event)

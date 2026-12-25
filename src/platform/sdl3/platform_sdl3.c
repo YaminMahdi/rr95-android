@@ -2,6 +2,7 @@
 #include "../program_folder.h"
 #include "../window_place.h"
 #include "art_png_sdl3.h"
+#include "tilt.h"
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -27,6 +28,7 @@ struct RRPlatform {
     SDL_Haptic *haptic;
     bool haptic_tried;
     SDL_Sensor *tilt;
+    uint64_t repaint_until, next_repaint;
 };
 
 struct RRWindow {
@@ -40,12 +42,26 @@ struct RRWindow {
 
 enum { PAD_KEYBOARD_ID = 0x52523935 };
 
+/* Android drops the first frames drawn on the new surface it hands back to a restored window,
+ * and menus only draw when something changes, so the picture is asked for a few times. */
+enum { RESTORE_REPAINT_MS = 1500, RESTORE_REPAINT_STEP_MS = 100 };
+
 /* A phone's app fills its screen; there is no desktop to place or size a window on. */
 #ifdef __ANDROID__
 enum { ALWAYS_FULLSCREEN = 1 };
 #else
 enum { ALWAYS_FULLSCREEN = 0 };
 #endif
+
+/* SDL forgets the camera hole when it makes a window fullscreen on Android 11 to 14. This arrives
+ * after that; see GameActivity.onUnhandledMessage. */
+static void ask_for_insets(void)
+{
+#ifdef __ANDROID__
+    enum { INSETS_WANTED = 0x8000 };
+    SDL_SendAndroidMessage(INSETS_WANTED, 0);
+#endif
+}
 
 static RRStatus window_configure(RRWindow *, const RRWindowSettings *);
 
@@ -195,6 +211,7 @@ static RRStatus window_create(RRPlatform *platform, const RRWindowDesc *desc, RR
     SDL_GetWindowPosition(window->window, &window->windowed_x, &window->windowed_y);
     window->next = platform->windows;
     platform->windows = window;
+    ask_for_insets();
 #ifdef _WIN32
     /* Elsewhere text input brings up a handheld's on-screen keyboard, so it waits for a text field. */
     SDL_StartTextInput(window->window);
@@ -303,6 +320,12 @@ static bool translate_finger(RRPlatform *platform, const SDL_TouchFingerEvent *f
     return true;
 }
 
+/* SDL sends a finger or a stylus both as touches and as a mouse. */
+static bool finger_mouse(SDL_MouseID which)
+{
+    return which == SDL_TOUCH_MOUSEID || which == SDL_PEN_MOUSEID;
+}
+
 static bool translate(RRPlatform *platform, const SDL_Event *event, RREvent *out)
 {
     memset(out, 0, sizeof *out);
@@ -352,6 +375,19 @@ static bool translate(RRPlatform *platform, const SDL_Event *event, RREvent *out
             !(SDL_GetWindowFlags(out->window->window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED)))
             SDL_GetWindowPosition(out->window->window, &out->window->windowed_x, &out->window->windowed_y);
         return true;
+    case SDL_EVENT_RENDER_DEVICE_RESET:
+    case SDL_EVENT_RENDER_DEVICE_LOST:
+        out->type = RR_EVENT_GRAPHICS_LOST;
+        return true;
+    case SDL_EVENT_RENDER_TARGETS_RESET:
+        out->type = RR_EVENT_WINDOW_EXPOSE;
+        return true;
+    case SDL_EVENT_WINDOW_RESTORED:
+        platform->next_repaint = SDL_GetTicks() + RESTORE_REPAINT_STEP_MS;
+        platform->repaint_until = SDL_GetTicks() + RESTORE_REPAINT_MS;
+        out->type = RR_EVENT_WINDOW_EXPOSE;
+        out->window = lookup_window(platform, event->window.windowID);
+        return true;
     case SDL_EVENT_WINDOW_EXPOSED:
         out->type = RR_EVENT_WINDOW_EXPOSE;
         out->window = lookup_window(platform, event->window.windowID);
@@ -365,19 +401,21 @@ static bool translate(RRPlatform *platform, const SDL_Event *event, RREvent *out
         out->window = lookup_window(platform, event->window.windowID);
         return true;
     case SDL_EVENT_KEY_DOWN:
-    case SDL_EVENT_KEY_UP:
+    case SDL_EVENT_KEY_UP: {
         /* A phone's Back button or gesture leaves menus and pauses races, as Escape does. */
-        if (event->key.scancode != SDL_SCANCODE_AC_BACK &&
+        bool back = ALWAYS_FULLSCREEN && event->key.scancode == SDL_SCANCODE_AC_BACK;
+        if (!back &&
             (event->key.scancode <= 0 || (int)event->key.scancode >= (int)RR_KEY_COUNT)) {
             return false;
         }
         out->type = event->type == SDL_EVENT_KEY_DOWN ? RR_EVENT_KEY_DOWN : RR_EVENT_KEY_UP;
         out->window = lookup_window(platform, event->key.windowID);
-        out->data.key.key = event->key.scancode == SDL_SCANCODE_AC_BACK ? RR_KEY_ESCAPE : (RRKey)event->key.scancode;
+        out->data.key.key = back ? RR_KEY_ESCAPE : (RRKey)event->key.scancode;
         out->data.key.modifiers = modifiers_from_sdl(event->key.mod);
         out->data.key.repeat = event->key.repeat;
-        out->data.key.from_pad = event->key.which == PAD_KEYBOARD_ID || event->key.scancode == SDL_SCANCODE_AC_BACK;
+        out->data.key.from_pad = event->key.which == PAD_KEYBOARD_ID || back;
         return true;
+    }
     case SDL_EVENT_TEXT_INPUT:
         out->type = RR_EVENT_TEXT;
         out->window = lookup_window(platform, event->text.windowID);
@@ -391,7 +429,7 @@ static bool translate(RRPlatform *platform, const SDL_Event *event, RREvent *out
         out->data.motion.y = event->motion.y;
         out->data.motion.delta_x = event->motion.xrel;
         out->data.motion.delta_y = event->motion.yrel;
-        out->data.motion.from_touch = event->motion.which == SDL_TOUCH_MOUSEID;
+        out->data.motion.from_touch = finger_mouse(event->motion.which);
         return true;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -401,7 +439,7 @@ static bool translate(RRPlatform *platform, const SDL_Event *event, RREvent *out
         out->data.button.button = button_from_sdl(event->button.button);
         out->data.button.x = event->button.x;
         out->data.button.y = event->button.y;
-        out->data.button.from_touch = event->button.which == SDL_TOUCH_MOUSEID;
+        out->data.button.from_touch = finger_mouse(event->button.which);
         return true;
     case SDL_EVENT_FINGER_DOWN: return translate_finger(platform, &event->tfinger, RR_EVENT_TOUCH_DOWN, out);
     case SDL_EVENT_FINGER_MOTION: return translate_finger(platform, &event->tfinger, RR_EVENT_TOUCH_MOVE, out);
@@ -443,6 +481,17 @@ static RRStatus poll_event(RRPlatform *platform, RREvent *out, bool *has_event)
         if (translate(platform, &event, out)) {
             *has_event = true;
             return RR_OK;
+        }
+    }
+    if (platform->repaint_until) {
+        uint64_t now = SDL_GetTicks();
+        if (now >= platform->next_repaint) {
+            platform->next_repaint = now + RESTORE_REPAINT_STEP_MS;
+            if (now >= platform->repaint_until) platform->repaint_until = 0;
+            memset(out, 0, sizeof *out);
+            out->timestamp_ms = now;
+            out->type = RR_EVENT_WINDOW_EXPOSE;
+            *has_event = true;
         }
     }
     return RR_OK;
@@ -595,6 +644,8 @@ static RRStatus pad_state(RRPlatform *platform, RRPadState *out)
 
 static RRStatus device_rumble(RRPlatform *platform, uint16_t strength, uint32_t milliseconds)
 {
+    /* A desktop's first haptic device is a wheel or a pad, not the thing being touched. */
+    if (!ALWAYS_FULLSCREEN) return RR_ERROR_UNSUPPORTED;
     if (!platform->haptic_tried) {
         platform->haptic_tried = true;
         int count = 0;
@@ -679,17 +730,8 @@ static RRStatus tilt_read(RRPlatform *platform, float *degrees)
     float at_rest[3];
     if (!platform->tilt) return RR_ERROR_STATE;
     if (!SDL_GetSensorData(platform->tilt, at_rest, 3)) return fail(platform, RR_ERROR_BACKEND, "SDL_GetSensorData");
-    /* The sensor's axes belong to the device: x to its right and y up in its natural orientation. */
-    float right = at_rest[0], up = at_rest[1];
-    switch (SDL_GetCurrentDisplayOrientation(SDL_GetPrimaryDisplay())) {
-    case SDL_ORIENTATION_LANDSCAPE: right = -at_rest[1]; up = at_rest[0]; break;
-    case SDL_ORIENTATION_LANDSCAPE_FLIPPED: right = at_rest[1]; up = -at_rest[0]; break;
-    case SDL_ORIENTATION_PORTRAIT_FLIPPED: right = -at_rest[0]; up = -at_rest[1]; break;
-    default: break;
-    }
-    /* Measured against the whole of gravity, so leaning the screen back does not steer. */
-    float level = SDL_sqrtf(up * up + at_rest[2] * at_rest[2]);
-    *degrees = SDL_atan2f(-right, level) * 180 / SDL_PI_F;
+    SDL_DisplayID display = SDL_GetPrimaryDisplay();
+    *degrees = rr_tilt_degrees(at_rest, SDL_GetNaturalDisplayOrientation(display), SDL_GetCurrentDisplayOrientation(display));
     return RR_OK;
 }
 
@@ -905,6 +947,7 @@ static RRStatus window_configure(RRWindow *window, const RRWindowSettings *setti
     }
     window->settings = next;
     window->display_id = id;
+    ask_for_insets();
     return RR_OK;
 }
 

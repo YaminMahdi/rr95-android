@@ -426,11 +426,50 @@ static void route_mouse(ShimMessage *entry)
     entry->msg.lParam = MAKELPARAM((WORD)(short)client.x, (WORD)(short)client.y);
 }
 
+static float finger_shift_x, finger_shift_y;
+
+static bool button_at(float x, float y)
+{
+    float logical_x, logical_y;
+    if (!mouse_position(x, y, &logical_x, &logical_y)) return false;
+    POINT client, point = {(LONG)logical_x, (LONG)logical_y};
+    ShimWindowObject *window = window_from_handle(window_at(point, &client));
+    return window && window->cls && !strcmp(window->cls->name, "RashButton");
+}
+
+/* Menu rows are lower than a fingertip on a phone, so a finger that lands between buttons presses the nearest. */
+static void aim_finger(float x, float y)
+{
+    enum { REACH = 24, STEP = 4 }; /* 1/160 inch */
+    static const float ways[8][2] = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}, {-0.7f, -0.7f}, {0.7f, -0.7f}, {-0.7f, 0.7f}, {0.7f, 0.7f}};
+    finger_shift_x = finger_shift_y = 0;
+    RRTouchScreen screen = {0};
+    if (capture_window || !g_shim.platform_api->touch_screen || button_at(x, y) ||
+        g_shim.platform_api->touch_screen(shim_platform_window_for(active_root()), &screen) != RR_OK)
+        return;
+    float unit = screen.density > 0 ? screen.density : 1;
+    for (int reach = STEP; reach <= REACH; reach += STEP) {
+        for (int i = 0; i < 8; ++i) {
+            float across = ways[i][0] * (float)reach * unit, down = ways[i][1] * (float)reach * unit;
+            if (!button_at(x + across, y + down)) continue;
+            finger_shift_x = across;
+            finger_shift_y = down;
+            return;
+        }
+    }
+}
+
 static void deliver_mouse(const RREvent *event)
 {
     float logical_x = 0, logical_y = 0;
     float x = event->type == RR_EVENT_MOUSE_MOVE ? event->data.motion.x : event->data.button.x;
     float y = event->type == RR_EVENT_MOUSE_MOVE ? event->data.motion.y : event->data.button.y;
+    if (event->type == RR_EVENT_MOUSE_MOVE ? event->data.motion.from_touch : event->data.button.from_touch) {
+        if (event->type == RR_EVENT_MOUSE_DOWN) aim_finger(x, y);
+        x += finger_shift_x;
+        y += finger_shift_y;
+        if (event->type == RR_EVENT_MOUSE_UP) finger_shift_x = finger_shift_y = 0;
+    }
     if (!mouse_position(x, y, &logical_x, &logical_y)) return;
     cursor_position.x = (LONG)logical_x;
     cursor_position.y = (LONG)logical_y;
@@ -511,8 +550,12 @@ static void handle_event(const RREvent *event)
         shim_log("window close requested");
         request_close();
         break;
+    case RR_EVENT_GRAPHICS_LOST:
+        shim_restore_graphics();
+        break;
     case RR_EVENT_WINDOW_EXPOSE:
     case RR_EVENT_WINDOW_RESIZE:
+        shim_trace("window: repaint after event %d", (int)event->type);
         shim_mark_display_dirty();
         break;
     case RR_EVENT_FOCUS_GAINED:

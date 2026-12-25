@@ -1,6 +1,6 @@
 # rr95.ini settings
 
-On Linux and Steam Deck, look for `rr95.ini` beside `rr95` or in `$XDG_DATA_HOME/rr95` (usually `~/.local/share/rr95`).
+On Linux and Steam Deck, look for `rr95.ini` beside `rr95` or in `$XDG_DATA_HOME/rr95` (usually `~/.local/share/rr95`). On Android, it is in the app's private storage: use the game's menus.
 
 On Windows, rr95 prefers a writable `rr95.ini` beside `rr95.exe`. If it cannot save or create that file, it
 uses `rr95\rr95.ini` under your Windows Documents folder (including a redirected Documents

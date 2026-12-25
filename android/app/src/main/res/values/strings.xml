@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">RR95</string>
     <string name="files_needed">Choose the files from your own copy of Road Rash: the 1996 Windows 95 CD or the 30th Anniversary Edition.</string>
+    <string name="files_missing">The copied files are not complete yet. Still missing: %1$s</string>
     <string name="files_ready">Road Rash is ready to play.</string>
     <string name="extras_ready">The extra media was added. rr95 still needs Road Rash itself.</string>
     <string name="choose_folder">Choose folder</string>

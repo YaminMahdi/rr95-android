@@ -149,6 +149,17 @@ static bool is_display(const ShimSurface *surface)
     return g_primary && surface == g_primary;
 }
 
+void shim_restore_graphics(void)
+{
+    if (!g_shim.renderer || !g_shim.renderer_api->restore || !display_lock_ready) return;
+    shim_log("graphics device reset; rebuilding the renderer");
+    EnterCriticalSection(&display_lock);
+    RRStatus status = g_shim.renderer_api->restore(g_shim.renderer);
+    LeaveCriticalSection(&display_lock);
+    if (status != RR_OK) report_failure("restore", status);
+    shim_mark_display_dirty();
+}
+
 void shim_present_if_dirty(void)
 {
     if (!g_display_dirty || !g_primary || !g_shim.renderer || g_primary->locked || g_primary->dc ||

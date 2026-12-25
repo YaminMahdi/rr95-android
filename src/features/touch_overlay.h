@@ -18,6 +18,8 @@ void rr95_touch_overlay_shutdown(void);
 
 void rr95_touch_panel_show(const RRTouchOptions *options, bool vibration, const RRTouchView *view, float unit);
 void rr95_touch_panel_hide(void);
+/* Forgets a finger whose lift may never arrive. */
+void rr95_touch_panel_release(void);
 RRTouchPanelAction rr95_touch_panel_down(int64_t id, float x, float y, RRTouchOptions *options, bool *vibration);
 RRTouchPanelAction rr95_touch_panel_move(int64_t id, float x, float y, RRTouchOptions *options);
 void rr95_touch_panel_up(int64_t id);

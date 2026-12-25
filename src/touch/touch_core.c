@@ -13,7 +13,7 @@ enum {
 };
 
 /* The layout is drawn for a phone screen 390 units high; tablets keep thumb-sized controls. */
-static const float LAYOUT_HEIGHT = 390, TABLET_DENSITY = 1.3f;
+static const float LAYOUT_HEIGHT = 390, LAYOUT_WIDTH = 600, TABLET_DENSITY = 1.3f;
 static const float STICK_RADIUS = 58, STICK_DEADZONE = 0.07f, STICK_FOLLOW = 1.4f;
 static const float LEAN_ON = 1.0f, LEAN_OFF = 0.88f, WALK_ON = 0.35f;
 static const float TOUCH_SLOP = 1.22f, TILT_FULL = 26, TILT_DEADZONE = 1.5f;
@@ -122,8 +122,11 @@ static void place_pill(RRTouch *touch, RRTouchControl control, float x, float y,
 
 static float scale_of(const RRTouch *touch)
 {
-    float unit = touch->view.height / LAYOUT_HEIGHT;
-    if (touch->view.density > 0) unit = fminf(unit, touch->view.density * TABLET_DENSITY);
+    const RRTouchView *view = &touch->view;
+    float unit = view->height / LAYOUT_HEIGHT;
+    /* A split screen can be narrower than the reach of both hands. */
+    unit = fminf(unit, (view->width - view->inset_left - view->inset_right) / LAYOUT_WIDTH);
+    if (view->density > 0) unit = fminf(unit, view->density * TABLET_DENSITY);
     return fmaxf(unit, 0.25f);
 }
 

@@ -124,6 +124,11 @@ static const char *const odometer_words[6][4] = {
     {"Cuentakilómetros", "Lo que cuenta el salpicadero durante la carrera.", "Distancia recorrida", "Distancia restante"},
     {"Matkamittari", "Mitä mittaristo laskee kisan aikana.", "Ajettu matka", "Jäljellä oleva matka"}
 };
+#ifdef __ANDROID__
+enum { HAS_WINDOW = 0 }; /* The game always fills the phone's own screen. */
+#else
+enum { HAS_WINDOW = 1 };
+#endif
 enum { POPUP_NONE, POPUP_WINDOW, POPUP_MONITOR, POPUP_SCALING, POPUP_LANGUAGE,
        POPUP_BIKE_COLORS, POPUP_RACE_MUSIC, POPUP_SKIP_INTRO, POPUP_BACKGROUND_GAME, POPUP_ODOMETER, POPUP_OPPONENTS, POPUP_START,
        POPUP_SOUND_MIX, POPUP_HQ_MUSIC, POPUP_FRAME_LIMIT, POPUP_ENGINE_SOUND, POPUP_HQ_EFFECTS,
@@ -878,8 +883,10 @@ static void prepare_categories(void)
         graphics[count].dwHelpId = HELP_RESOLUTION;
         graphics[count++].pCallback = (void *)open_resolution;
         graphics[count++] = g_graphicsControls[1];
-        option(&graphics[count++], LABEL_WINDOW, HELP_WINDOW, open_window);
-        option(&graphics[count++], LABEL_MONITOR, HELP_MONITOR, open_monitor);
+        if (HAS_WINDOW) {
+            option(&graphics[count++], LABEL_WINDOW, HELP_WINDOW, open_window);
+            option(&graphics[count++], LABEL_MONITOR, HELP_MONITOR, open_monitor);
+        }
         option(&graphics[count++], LABEL_SCALING, HELP_SCALING, open_scaling);
         option(&graphics[count++], LABEL_RACE_PICTURE, HELP_RACE_PICTURE_MENU, open_race_picture);
         option(&graphics[count++], RR95_OPTIONS_WIDESCREEN, HELP_WIDESCREEN, open_feature);

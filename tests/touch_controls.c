@@ -16,6 +16,7 @@
 #include "RACERMOUNT.H"
 #include "MENUINPUT.H"
 
+#include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -120,6 +121,30 @@ static void paint_frame(RRSurface *frame, int width)
     CHECK(g_shim.renderer_api->surface_unmap(frame) == RR_OK);
 }
 
+static uint64_t screen_hash(void)
+{
+    SDL_Renderer *renderer = SDL_GetRenderer(rr_platform_sdl3_window_handle(g_shim.window));
+    CHECK(SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED));
+    SDL_Surface *picture = SDL_RenderReadPixels(renderer, NULL);
+    CHECK(picture && picture->w == WIDTH && picture->h == HEIGHT);
+    uint64_t hash = 1469598103934665603ull;
+    for (int y = 0; picture && y < picture->h; ++y)
+        for (int x = 0; x < picture->w * (int)SDL_BYTESPERPIXEL(picture->format); ++x)
+            hash = (hash ^ ((const uint8_t *)picture->pixels)[y * picture->pitch + x]) * 1099511628211ull;
+    SDL_DestroySurface(picture);
+    return hash;
+}
+
+/* A phone may drop the graphics context while the game is in the background: the same picture must return. */
+static void check_restore(const char *name)
+{
+    show(name);
+    uint64_t before = screen_hash();
+    CHECK(g_shim.renderer_api->restore(g_shim.renderer) == RR_OK);
+    show(name);
+    CHECK(screen_hash() == before);
+}
+
 static uint32_t number_of(RRSettings *settings, const char *name)
 {
     RRSettingsKey *key = NULL;
@@ -137,7 +162,7 @@ static void test_race(void)
     g_dwRaceLoopActive = 1;
     player.nMountState = BIKE_MOUNTED;
     player.nSpeed = 40000;
-    show("race");
+    check_restore("race");
     CHECK(rr95_touch_poll(0) == 0 && g_nJoyThrottleAxis == 32);
     /* The gas button, bottom right. */
     finger(RR_EVENT_TOUCH_DOWN, 1, 0.915f, 0.80f);
@@ -186,7 +211,7 @@ static void test_pause_and_panel(RRSettings *settings)
     posted_key = 0;
     tap(0.5f, 0.80f); /* Controls */
     CHECK(!posted_key);
-    show("panel");
+    check_restore("panel");
     /* The steering row's third choice, then a drag along the sensitivity slider. */
     uint32_t before = number_of(settings, "RR95TouchSteering");
     CHECK(before == RR_TOUCH_STEER_STICK);
