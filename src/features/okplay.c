@@ -5,6 +5,7 @@
 #include "okplay.h"
 #include "net_fixes.h"
 #include "../settings/feature_flags.h"
+#include "../settings/settings_schema.h"
 #include "../shim/shim.h"
 #include "MENU.H"
 #include "lan_lobby_screen.h"
@@ -57,6 +58,23 @@ static int native_room(uint32_t address, okplay_room *room)
     return 1;
 }
 
+/* [Multiplayer] online_server: a room server of the player's own instead of oldkid.net's. */
+static void choose_server(void)
+{
+    char text[160] = "";
+    size_t bytes = sizeof text;
+    RRSettingType type;
+    RRSettingsKey *key = NULL;
+    if (!store || rr_settings_open_key(store, RR_SCHEMA_KEY, true, &key) != RR_OK) return;
+    RRStatus status = rr_settings_get(key, "RR95OnlineServer", &type, text, &bytes);
+    if (status == RR_ERROR_NOT_FOUND) rr_settings_set(key, "RR95OnlineServer", RR_SETTING_STRING, "auto", sizeof "auto");
+    else if (status == RR_OK && type == RR_SETTING_STRING && bytes && !text[bytes - 1] && !strncmp(text, "http", 4)) {
+        okn_set_server(text);
+        shim_log("okplay: room server %s", text);
+    }
+    rr_settings_close_key(key);
+}
+
 static bool load(void)
 {
     static const RR95SocketRoute route = {okn_routing, okn_socket, okn_owns, okn_bind, okn_connect, okn_send, okn_sendto,
@@ -65,6 +83,7 @@ static bool load(void)
     dll = GetModuleHandleA(NULL);
     if (!dll) return false;
     okn_setup(&rr95_okplay_android_hooks);
+    choose_server();
     rr95_ws_set_route(&route);
     api_mode = okn_set_mode;
     api_address = okn_my_address;
@@ -85,7 +104,7 @@ static void (*api_ingame)(int);
 static int (*api_host_pending)(void);
 static void (*api_host_password)(const char *);
 
-#define GET(var, name) (*(FARPROC *)&(var) = GetProcAddress(dll, name))
+#define GET(var, name) do { FARPROC found = GetProcAddress(dll, name); memcpy(&(var), &found, sizeof found); } while (0)
 
 /* okplay's side of hosting: the room is listed once it has the host's password (typed when Oldkid.net was
  * picked); okplay's two yes/no questions (send crash / connection reports) are answered no - rr95 asks nothing

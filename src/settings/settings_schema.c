@@ -107,6 +107,9 @@ const RRSchemaField rr_schema_fields[] = {
     FLAG(3, "check_dialup", "CheckDialup"),
     TEXT(3, "lan_address", "RR95LanAddress", 16, "auto, or this PC's IPv4 address to use for LAN races"),
     FLAG(3, "enhanced_netcode", "RR95EnhancedNetcode"),
+#ifdef __ANDROID__
+    TEXT(3, "online_server", "RR95OnlineServer", 160, "auto, or the address of another okplay room server"),
+#endif
     TEXT(3, "chat_f1", "ChatF1", 60, NULL),
     TEXT(3, "chat_f2", "ChatF2", 60, NULL),
     TEXT(3, "chat_f3", "ChatF3", 60, NULL),
