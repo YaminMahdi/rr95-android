@@ -147,7 +147,7 @@ static void add_text(Sheet *sheet, Picture picture, const char *text, float heig
 static bool build_atlas(const RRTouch *touch)
 {
     bool paused = touch->game.mode == RR_TOUCH_MODE_PAUSED;
-    float unit = touch->unit, size = unit * (float)touch->options.size / 100;
+    float unit = touch->unit, size = touch->button_unit;
     unsigned language = rr_display_language();
     if (atlas && unit == atlas_unit && size == atlas_size && language == atlas_language && paused == atlas_paused) return true;
     Sheet sheet = {calloc((size_t)ATLAS_WIDTH * ATLAS_LIMIT, 1), 0, 0, 0, 0, false};
@@ -260,7 +260,7 @@ static void draw_round(const RRTouch *touch, RRTouchControl control, float opaci
     const RRTouchPlace *place = &touch->places[control];
     const Look *look = &looks[control];
     float held = glow(touch, control, now), r = place->rx * (1 + 0.07f * held);
-    bool small = place->rx < 40 * touch->unit * (float)touch->options.size / 100;
+    bool small = place->rx < 40 * touch->button_unit;
     uint32_t accent = look->accent == WHITE ? (uint32_t)YELLOW : look->accent;
     float fade = ready ? 1 : 0.4f;
     put(small ? PIC_DISC_SMALL : PIC_DISC, place->x, place->y, r * 2, r * 2,

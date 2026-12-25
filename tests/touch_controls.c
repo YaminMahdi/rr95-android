@@ -218,7 +218,9 @@ static void test_pause_and_panel(RRSettings *settings)
     tap(0.715f, 0.172f);
     finger(RR_EVENT_TOUCH_DOWN, 5, 0.55f, 0.274f);
     finger(RR_EVENT_TOUCH_MOVE, 5, 0.74f, 0.274f);
-    finger(RR_EVENT_TOUCH_UP, 5, 0.74f, 0.274f);
+    /* Another app takes over before the finger lifts; the panel still listens afterwards. */
+    rr95_touch_focus(false, true);
+    rr95_touch_focus(true, false);
     tap(0.737f, 0.376f); /* Automatic gas */
     tap(0.737f, 0.682f); /* Vibration */
     show("panel-changed");

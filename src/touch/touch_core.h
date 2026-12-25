@@ -120,6 +120,7 @@ typedef struct RRTouch {
     RRTouchGame game;
     uint64_t mode_since;
     float unit; /* Pixels per layout unit. */
+    float spread, button_unit; /* Spacing and size after fitting both hands on screen. */
     RRTouchPlace places[RR_TOUCH_CONTROLS];
     RRTouchFinger fingers[RR_TOUCH_FINGERS];
     float stick_x, stick_y, knob_x, knob_y, stick_radius;

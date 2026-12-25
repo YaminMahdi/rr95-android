@@ -13,6 +13,8 @@ static const RRTouchView phone = {2400, 1080, 132, 0, 0, 0, 2.625f, 480, 1920};
 static const RRTouchView tablet = {2560, 1600, 0, 0, 0, 0, 2.0f, 213, 2347};
 static const RRTouchView small = {854, 480, 0, 0, 0, 0, 1.5f, 107, 747};
 static const RRTouchView ipad = {2048, 1536, 0, 0, 0, 0, 2.0f, 0, 2048};
+static const RRTouchView wide = {3200, 1080, 0, 0, 0, 0, 3.5f, 880, 2320};
+static const RRTouchView inset = {2200, 1080, 0, 64, 120, 42, 3.0f, 380, 1820};
 static const RRTouchView split = {800, 1080, 0, 0, 0, 0, 2.625f, 0, 800};
 
 static RRTouch touch;
@@ -44,9 +46,9 @@ static RRTouchDrive drive(uint64_t now)
 /* Every layout stays on screen, clear of the cutout, with no two controls overlapping. */
 static void layouts(void)
 {
-    static const RRTouchView *const views[] = {&phone, &tablet, &small, &ipad, &split};
+    static const RRTouchView *const views[] = {&phone, &tablet, &small, &ipad, &split, &inset, &wide};
     for (size_t v = 0; v < sizeof views / sizeof *views; ++v) {
-        for (int size = RR_TOUCH_SIZE_MIN; size <= 130; size += 10) {
+        for (int size = RR_TOUCH_SIZE_MIN; size <= RR_TOUCH_SIZE_MAX; ++size) {
             for (int hand = 0; hand < 2; ++hand) {
                 for (int steering = 0; steering < RR_TOUCH_STEER_KINDS; ++steering) {
                     begin(views[v], RR_TOUCH_MODE_RIDE);
@@ -56,16 +58,18 @@ static void layouts(void)
                     options.steering = (RRTouchSteering)steering;
                     rr_touch_set_options(&touch, &options);
                     rr_touch_set_game(&touch, &(RRTouchGame){RR_TOUCH_MODE_RIDE, true, true}, 1001);
+                    CHECK(touch.stick_radius == at(RR_TOUCH_STICK).rx);
                     for (int a = 0; a < RR_TOUCH_CONTROLS; ++a) {
                         RRTouchPlace p = touch.places[a];
                         if (!p.shown) continue;
-                        CHECK(p.x - p.rx >= views[v]->inset_left - 0.5f && p.x + p.rx <= views[v]->width + 0.5f);
-                        CHECK(p.y - p.ry >= -0.5f && p.y + p.ry <= views[v]->height + 0.5f);
+                        CHECK(p.x - p.rx >= views[v]->inset_left - 0.5f && p.x + p.rx <= views[v]->width - views[v]->inset_right + 0.5f);
+                        CHECK(p.y - p.ry >= views[v]->inset_top - 0.5f &&
+                              p.y + p.ry <= views[v]->height - views[v]->inset_bottom + 0.5f);
                         for (int b = a + 1; b < RR_TOUCH_CONTROLS; ++b) {
                             RRTouchPlace q = touch.places[b];
                             if (!q.shown) continue;
                             float gap = hypotf(p.x - q.x, p.y - q.y) - p.rx - q.rx;
-                            if (gap < -1 && size <= 120) {
+                            if (gap < -0.5f) {
                                 ++failures;
                                 fprintf(stderr, "view %zu size %d hand %d steering %d: %d and %d overlap by %.0f\n", v,
                                         size, hand, steering, a, b, (double)-gap);

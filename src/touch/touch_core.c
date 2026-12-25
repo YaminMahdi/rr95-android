@@ -14,7 +14,7 @@ enum {
 
 /* The layout is drawn for a phone screen 390 units high; tablets keep thumb-sized controls. */
 static const float LAYOUT_HEIGHT = 390, LAYOUT_WIDTH = 600, TABLET_DENSITY = 1.3f;
-static const float STICK_RADIUS = 58, STICK_DEADZONE = 0.07f, STICK_FOLLOW = 1.4f;
+static const float STICK_DEADZONE = 0.07f, STICK_FOLLOW = 1.4f;
 static const float LEAN_ON = 1.0f, LEAN_OFF = 0.88f, WALK_ON = 0.35f;
 static const float TOUCH_SLOP = 1.22f, TILT_FULL = 26, TILT_DEADZONE = 1.5f;
 
@@ -123,7 +123,7 @@ static void place_pill(RRTouch *touch, RRTouchControl control, float x, float y,
 static float scale_of(const RRTouch *touch)
 {
     const RRTouchView *view = &touch->view;
-    float unit = view->height / LAYOUT_HEIGHT;
+    float unit = (view->height - view->inset_top - view->inset_bottom) / LAYOUT_HEIGHT;
     /* A split screen can be narrower than the reach of both hands. */
     unit = fminf(unit, (view->width - view->inset_left - view->inset_right) / LAYOUT_WIDTH);
     if (view->density > 0) unit = fminf(unit, view->density * TABLET_DENSITY);
@@ -135,10 +135,8 @@ static void home_of(const RRTouch *touch, RRTouchControl control, float *x, floa
 {
     const RRTouchView *view = &touch->view;
     const Spot *spot = &spots[control];
-    float unit = touch->unit, size = unit * (float)touch->options.size / 100;
-    /* Bigger buttons also move apart, up to where the two hands would meet. */
-    float spread = fminf(size, fmaxf(unit, (view->width - view->inset_left - view->inset_right) / 2 / 300));
-    if (spot->top) spread = size = unit;
+    float spread = spot->top ? touch->unit : touch->spread;
+    float size = spot->top ? touch->unit : touch->button_unit;
     bool at_left = spot->steering_side != touch->options.left_handed;
     *x = at_left ? view->inset_left + spot->x * spread : view->width - view->inset_right - spot->x * spread;
     *y = spot->top ? view->inset_top + spot->y * spread : view->height - view->inset_bottom - spot->y * spread;
@@ -153,6 +151,12 @@ static void lay_out(RRTouch *touch)
         return;
     }
     float unit = touch->unit = scale_of(touch), size = unit * (float)touch->options.size / 100;
+    /* Reserve the top row for pause and the editor. The bottom controls reach 244 units up. */
+    float across = (view->width - view->inset_left - view->inset_right) / LAYOUT_WIDTH;
+    float up = (view->height - view->inset_top - view->inset_bottom - 56 * unit) / 246;
+    touch->spread = fminf(size, fmaxf(unit, fminf(across, up)));
+    /* A little extra size fits in the gaps even when the centers cannot spread further. */
+    touch->button_unit = fminf(size, touch->spread * 1.05f);
     float mirror = touch->options.left_handed ? -1.0f : 1.0f;
     for (int i = 0; i < RR_TOUCH_MOVABLE; ++i) {
         float x, y, radius;
@@ -160,7 +164,7 @@ static void lay_out(RRTouch *touch)
         place_round(touch, (RRTouchControl)i, x + mirror * touch->options.offset[i][0] * view->height / 1000,
                     y + touch->options.offset[i][1] * view->height / 1000, radius);
     }
-    touch->stick_radius = STICK_RADIUS * size;
+    touch->stick_radius = touch->places[RR_TOUCH_STICK].rx;
     if (!touch->stick_held) {
         touch->stick_x = touch->knob_x = touch->places[RR_TOUCH_STICK].x;
         touch->stick_y = touch->knob_y = touch->places[RR_TOUCH_STICK].y;
