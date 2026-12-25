@@ -3,7 +3,9 @@ package com.mlab.road.rash
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.concurrent.LinkedBlockingQueue
@@ -11,6 +13,9 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 class OkplayHttpTest {
+    @get:Rule
+    val limit: Timeout = Timeout.seconds(20)
+
     private val server = ServerSocket(0, 5, InetAddress.getLoopbackAddress())
     private val url = "http://127.0.0.1:${server.localPort}/okplay.php"
     private val requests = LinkedBlockingQueue<String>()
@@ -24,7 +29,11 @@ class OkplayHttpTest {
             server.accept().use { socket ->
                 val input = socket.getInputStream()
                 val head = StringBuilder()
-                while (!head.endsWith("\r\n\r\n")) head.append(input.read().toChar())
+                while (!head.endsWith("\r\n\r\n")) {
+                    val next = input.read()
+                    if (next < 0) return@thread
+                    head.append(next.toChar())
+                }
                 val length = Regex("(?i)content-length: (\\d+)").find(head)!!.groupValues[1].toInt()
                 requests.add(head.toString() + String(input.readNBytes(length)))
                 if (reply != null) socket.getOutputStream().write(reply.toByteArray())
