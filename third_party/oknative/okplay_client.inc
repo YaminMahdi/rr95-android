@@ -163,6 +163,38 @@
         return g_HaveSrflx && g_Srflx.host == a.host && g_Srflx.port == a.port;
     }
 
+    void OkpRun(OkpTask t)
+    {
+        OkpResult r{ t.kind, 0, {}, {} };
+        if (t.kind == OkpJob::ResolveStun)
+        {
+            for (const char* spec : c_StunServers)
+            {
+                std::string s = spec;
+                size_t colon = s.rfind(':');
+                addrinfo hints = {}, *res = nullptr;
+                hints.ai_family = AF_INET;
+                hints.ai_socktype = SOCK_DGRAM;
+                if (getaddrinfo(s.substr(0, colon).c_str(), s.substr(colon + 1).c_str(), &hints, &res) == 0 && res)
+                {
+                    auto* sin = reinterpret_cast<sockaddr_in*>(res->ai_addr);
+                    ENetAddress a; a.host = sin->sin_addr.s_addr; a.port = ntohs(sin->sin_port);
+                    r.addrs.push_back(a);
+                    freeaddrinfo(res);
+                }
+            }
+        }
+        else if (g_HttpPost)
+        {
+            std::string reply = g_HttpPost(g_OkpUrl, t.body);
+            size_t nl = reply.find('\n');
+            r.status = atoi(reply.c_str());
+            r.text = nl == std::string::npos ? std::string() : reply.substr(nl + 1);
+        }
+        std::lock_guard<std::mutex> l(g_OkpMutex);
+        g_OkpResults.push_back(std::move(r));
+    }
+
     void OkpWorker()
     {
         while (true)
@@ -174,34 +206,7 @@
                 t = std::move(g_OkpTasks.front());
                 g_OkpTasks.pop_front();
             }
-            OkpResult r{ t.kind, 0, {}, {} };
-            if (t.kind == OkpJob::ResolveStun)
-            {
-                for (const char* spec : c_StunServers)
-                {
-                    std::string s = spec;
-                    size_t colon = s.rfind(':');
-                    addrinfo hints = {}, *res = nullptr;
-                    hints.ai_family = AF_INET;
-                    hints.ai_socktype = SOCK_DGRAM;
-                    if (getaddrinfo(s.substr(0, colon).c_str(), s.substr(colon + 1).c_str(), &hints, &res) == 0 && res)
-                    {
-                        auto* sin = reinterpret_cast<sockaddr_in*>(res->ai_addr);
-                        ENetAddress a; a.host = sin->sin_addr.s_addr; a.port = ntohs(sin->sin_port);
-                        r.addrs.push_back(a);
-                        freeaddrinfo(res);
-                    }
-                }
-            }
-            else if (g_HttpPost)
-            {
-                std::string reply = g_HttpPost(g_OkpUrl, t.body);
-                size_t nl = reply.find('\n');
-                r.status = atoi(reply.c_str());
-                r.text = nl == std::string::npos ? std::string() : reply.substr(nl + 1);
-            }
-            std::lock_guard<std::mutex> l(g_OkpMutex);
-            g_OkpResults.push_back(std::move(r));
+            OkpRun(std::move(t));
         }
     }
 
@@ -210,6 +215,8 @@
         int k = static_cast<int>(kind);
         if (g_OkpBusy[k] && kind != OkpJob::Close) return;
         g_OkpBusy[k] = true;
+        // Looking the STUN servers up can take many seconds; the room list must not wait for it.
+        if (kind == OkpJob::ResolveStun) { std::thread(OkpRun, OkpTask{ kind, std::move(body) }).detach(); return; }
         if (!g_OkpThreadStarted) { g_OkpThreadStarted = true; std::thread(OkpWorker).detach(); }
         std::lock_guard<std::mutex> l(g_OkpMutex);
         g_OkpTasks.push_back({ kind, std::move(body) });
