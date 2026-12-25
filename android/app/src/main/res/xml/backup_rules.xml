@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings, saves and achievements only: the game files are far over the backup limit. -->
+<full-backup-content>
+    <include domain="file" path="rr95/rr95.ini" />
+    <include domain="file" path="rr95/achievements.ini" />
+    <include domain="file" path="rr95/saves" />
+</full-backup-content>

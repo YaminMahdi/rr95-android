@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="rr95/rr95.ini" />
+        <include domain="file" path="rr95/achievements.ini" />
+    <include domain="file" path="rr95/saves" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="rr95" />
+        <include domain="file" path="roadrash" />
+    </device-transfer>
+</data-extraction-rules>

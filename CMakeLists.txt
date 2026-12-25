@@ -34,6 +34,9 @@ elseif(RR95_ARCH STREQUAL "x64" AND NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
 elseif(NOT RR95_ARCH STREQUAL "x86" AND NOT RR95_ARCH STREQUAL "x64")
     message(FATAL_ERROR "Unsupported RR95_ARCH='${RR95_ARCH}'; choose x86 or x64.")
 endif()
+if(ANDROID)
+    include(cmake/android.cmake)
+endif()
 
 option(RR95_PORTABLE_GDI "Draw menus and text with rr95's portable GDI replacement instead of Windows GDI" OFF)
 
@@ -197,7 +200,10 @@ else()
 endif()
 
 function(rr95_configure_executable target)
-    if(RR95_POSIX)
+    if(ANDROID)
+        # The APK carries libSDL3 and the C++ runtime comes from the NDK.
+        target_link_libraries(${target} PRIVATE rr95_posix)
+    elseif(RR95_POSIX)
         target_link_libraries(${target} PRIVATE rr95_posix)
         # The player gets libSDL3 beside the program, the same layout as SDL3.dll on Windows.
         set_target_properties(${target} PROPERTIES BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "\$ORIGIN")
@@ -210,6 +216,9 @@ function(rr95_configure_executable target)
 endfunction()
 
 function(rr95_stage_sdl3 target)
+    if(ANDROID)
+        return()
+    endif()
     if(RR95_POSIX)
         set(library "$<TARGET_SONAME_FILE:SDL3::SDL3>")
     else()
@@ -236,7 +245,9 @@ if(MINGW)
     get_filename_component(rr95_cc_dir "${CMAKE_C_COMPILER}" DIRECTORY)
     list(PREPEND CMAKE_PREFIX_PATH "${rr95_cc_dir}/../opt")
 endif()
-find_package(LibLZMA REQUIRED)
+if(NOT TARGET LibLZMA::LibLZMA)
+    find_package(LibLZMA REQUIRED)
+endif()
 add_library(rr95_gdi STATIC src/compat/gdi_native.c src/compat/gdi_text.c src/compat/gdi_fonts.c
     src/compat/gdi_truetype.c src/compat/gdi_symbols.c)
 target_link_libraries(rr95_gdi PUBLIC LibLZMA::LibLZMA)
@@ -338,10 +349,15 @@ target_compile_options(rr95_shim PRIVATE -Wall -Wextra -Werror -Wno-cast-functio
 rr95_configure_sdk_headers(rr95_shim)
 set_source_files_properties(src/features/native_120hz.c PROPERTIES COMPILE_OPTIONS "-fwrapv;-fno-strict-aliasing")
 
-add_executable(rr95 WIN32
-    $<TARGET_OBJECTS:rr95_shim> $<TARGET_OBJECTS:rr95_game> $<TARGET_OBJECTS:rr95_port_overrides>
-    $<TARGET_OBJECTS:rr95_resources>
-)
+set(rr95_objects $<TARGET_OBJECTS:rr95_shim> $<TARGET_OBJECTS:rr95_game> $<TARGET_OBJECTS:rr95_port_overrides>
+    $<TARGET_OBJECTS:rr95_resources>)
+if(ANDROID)
+    add_library(rr95 SHARED ${rr95_objects})
+    set_target_properties(rr95 PROPERTIES OUTPUT_NAME main)
+    target_link_options(rr95 PRIVATE "LINKER:--gc-sections,-Bsymbolic,--no-undefined")
+else()
+    add_executable(rr95 WIN32 ${rr95_objects})
+endif()
 set_target_properties(rr95 PROPERTIES LINKER_LANGUAGE CXX)
 target_link_libraries(rr95 PRIVATE rr95_sdl3_backend rr95_settings rr95_port_core rr95_mp4 rr95_music_codecs rr95_gdi
     gdi32 user32 winmm msacm32 ws2_32 iphlpapi comctl32)
@@ -350,11 +366,14 @@ rr95_stage_sdl3(rr95)
 if(TARGET rr95_soundfont)
     add_dependencies(rr95 rr95_soundfont)
 endif()
-add_custom_command(TARGET rr95 POST_BUILD
-    COMMAND "${CMAKE_COMMAND}" -E copy_directory "${PROJECT_SOURCE_DIR}/assets/rr95data"
-        "$<TARGET_FILE_DIR:rr95>/rr95data"
-    VERBATIM
-)
+# Gradle packs these files into the APK instead.
+if(NOT ANDROID)
+    add_custom_command(TARGET rr95 POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${PROJECT_SOURCE_DIR}/assets/rr95data"
+            "$<TARGET_FILE_DIR:rr95>/rr95data"
+        VERBATIM
+    )
+endif()
 
 function(rr95_add_unit_test target)
     cmake_parse_arguments(PARSE_ARGV 1 test "GAME_OBJECTS" "NAME" "SOURCES;LIBRARIES;OPTIONS;ARGS")

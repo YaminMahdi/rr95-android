@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_folder"
+        android:shortcutId="files"
+        android:shortcutLongLabel="@string/shortcut_files"
+        android:shortcutShortLabel="@string/shortcut_files">
+        <intent
+            android:action="io.github.yaminmahdi.rr95.MANAGE_FILES"
+            android:targetClass="io.github.yaminmahdi.rr95.LauncherActivity"
+            android:targetPackage="io.github.yaminmahdi.rr95" />
+    </shortcut>
+</shortcuts>

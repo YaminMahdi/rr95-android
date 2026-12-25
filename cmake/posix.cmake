@@ -28,6 +28,7 @@ add_library(rr95_posix STATIC
     "${RR95_POSIX_DIR}/kernel_files.c"
     "${RR95_POSIX_DIR}/kernel_sync.c"
     "${RR95_POSIX_DIR}/kernel_misc.c"
+    "${RR95_POSIX_DIR}/suspend.c"
     "${RR95_POSIX_DIR}/nls.c"
     "${RR95_POSIX_DIR}/modules.c"
     "${RR95_POSIX_DIR}/user.c"
@@ -50,7 +51,10 @@ target_compile_definitions(rr95_posix PRIVATE RR95_POSIX_PATHS_IMPLEMENTATION)
 
 set(RR95_FLUIDSYNTH AUTO CACHE STRING "MIDI music through FluidSynth: AUTO when found, ON required, OFF silent")
 set_property(CACHE RR95_FLUIDSYNTH PROPERTY STRINGS AUTO ON OFF)
-if(NOT RR95_FLUIDSYNTH STREQUAL "OFF")
+if(ANDROID)
+    target_link_libraries(rr95_posix PRIVATE libfluidsynth log)
+    set_source_files_properties("${RR95_POSIX_DIR}/midi_synth.c" PROPERTIES COMPILE_DEFINITIONS RR95_FLUIDSYNTH)
+elseif(NOT RR95_FLUIDSYNTH STREQUAL "OFF")
     find_package(PkgConfig)
     if(PKG_CONFIG_FOUND)
         pkg_check_modules(FLUIDSYNTH IMPORTED_TARGET fluidsynth>=2.2)

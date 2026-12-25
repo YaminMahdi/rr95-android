@@ -3,6 +3,12 @@
 #include <string.h>
 #include <windows.h>
 
+#ifdef __ANDROID__
+#include "../platform/posix/suspend.h"
+/* SDL's activity loads this library and calls the program by this name. */
+#define main SDL_main
+__attribute__((visibility("default"))) int main(int argc, char **argv);
+#endif
 #include "../platform/sdl3/platform_sdl3.h"
 #include "../shim/shim.h"
 #include "../compat/race_autopilot.h"
@@ -585,6 +591,9 @@ int main(int argc, char **argv)
         return 1;
     }
     config.settings_path = g_shim.config.settings_path;
+#ifdef __ANDROID__
+    if (!rr95_app_watch_suspension()) shim_log("the game clock will keep running in the background");
+#endif
     if (!rr95_ps1_engines_startup(g_shim.settings, exe_folder)) {
         shim_log("cannot load engine sound settings");
         return 1;

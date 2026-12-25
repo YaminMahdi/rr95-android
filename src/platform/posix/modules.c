@@ -1,4 +1,5 @@
 #include "internal.h"
+#include "../program_folder.h"
 #include "resources.h"
 
 #include <mmsystem.h>
@@ -106,14 +107,16 @@ HMODULE WINAPI GetModuleHandleW(LPCWSTR name)
 
 static bool executable_native_path(char *out, size_t size)
 {
+#ifndef __ANDROID__
     ssize_t length = readlink("/proc/self/exe", out, size - 1);
     if (length > 0) {
         out[length] = 0;
         return true;
     }
-    const char *base = SDL_GetBasePath();
-    if (!base) return false;
-    snprintf(out, size, "%srr95", base);
+#endif
+    const char *base = rr95_program_folder();
+    if (!base || !*base) return false;
+    snprintf(out, size, "%s%srr95", base, base[strlen(base) - 1] == '/' ? "" : "/");
     return true;
 }
 

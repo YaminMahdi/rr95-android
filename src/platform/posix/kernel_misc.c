@@ -12,16 +12,17 @@
 #include <strings.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#include "suspend.h"
 #include "system_alloc.h"
 
 RR95_WEAK DWORD WINAPI GetTickCount(void)
 {
-    return (DWORD)(rr95_monotonic_ns() / 1000000u);
+    return (DWORD)(rr95_app_ns() / 1000000u);
 }
 
 ULONGLONG WINAPI GetTickCount64(void)
 {
-    return rr95_monotonic_ns() / 1000000u;
+    return rr95_app_ns() / 1000000u;
 }
 
 /* 10 MHz like current Windows, so the game's tick arithmetic sees the numbers it always has. */
@@ -29,7 +30,7 @@ BOOL WINAPI rr95_native_QueryPerformanceCounter(LARGE_INTEGER *count);
 BOOL WINAPI rr95_native_QueryPerformanceCounter(LARGE_INTEGER *count)
 {
     if (!count) return FALSE;
-    count->QuadPart = (LONGLONG)(rr95_monotonic_ns() / 100u);
+    count->QuadPart = (LONGLONG)(rr95_app_ns() / 100u);
     return TRUE;
 }
 

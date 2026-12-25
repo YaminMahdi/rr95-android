@@ -1,4 +1,5 @@
 #include "midi_synth.h"
+#include "../program_folder.h"
 
 #ifdef RR95_FLUIDSYNTH
 
@@ -74,10 +75,10 @@ static bool find_bank(fluid_settings_t *settings, char *out, size_t size)
     const char *chosen = getenv("RR95_SOUNDFONT");
     if (chosen && *chosen) return copy_if_readable(chosen, out, size);
     char folder[PATH_MAX];
-    const char *base = SDL_GetBasePath();
-    int length = base ? snprintf(folder, sizeof folder, "%srr95data/SOUNDFONTS", base) : -1;
+    const char *base = rr95_program_folder();
+    int length = base ? snprintf(folder, sizeof folder, "%s/rr95data/SOUNDFONTS", base) : -1;
     if (length > 0 && (size_t)length < sizeof folder && first_bank_in(folder, out, size)) return true;
-    length = base ? snprintf(out, size, "%srr95data/SOUNDFONTS/default/GM.sf2", base) : -1;
+    length = base ? snprintf(out, size, "%s/rr95data/SOUNDFONTS/default/GM.sf2", base) : -1;
     if (length > 0 && (size_t)length < size && readable(out)) return true;
     const char *data = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
     length = data && *data == '/' ? snprintf(folder, sizeof folder, "%s/soundfonts", data)

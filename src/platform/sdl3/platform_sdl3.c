@@ -1,4 +1,5 @@
 #include "platform_sdl3.h"
+#include "../program_folder.h"
 #include "../window_place.h"
 #include "art_png_sdl3.h"
 
@@ -36,6 +37,13 @@ struct RRWindow {
 
 enum { PAD_KEYBOARD_ID = 0x52523935 };
 
+/* A phone's app fills its screen; there is no desktop to place or size a window on. */
+#ifdef __ANDROID__
+enum { ALWAYS_FULLSCREEN = 1 };
+#else
+enum { ALWAYS_FULLSCREEN = 0 };
+#endif
+
 static RRStatus window_configure(RRWindow *, const RRWindowSettings *);
 
 static RRStatus fail(RRPlatform *platform, RRStatus status, const char *what)
@@ -66,12 +74,16 @@ static RRStatus platform_initialize(const RRPlatformDesc *desc, RRPlatform **out
     }
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     SDL_SetHint(SDL_HINT_WINDOWS_INTRESOURCE_ICON, "1");
+#ifdef __ANDROID__
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMEPAD)) {
         fprintf(stderr, "rr95: SDL_Init failed: %s\n", SDL_GetError());
         free(platform);
         return RR_ERROR_BACKEND;
     }
-    const char *base = SDL_GetBasePath();
+    const char *base = rr95_program_folder();
     platform->executable_directory = copy_text(base ? base : "");
     platform->data_directory = copy_text(desc->data_directory ? desc->data_directory : "");
     if (!platform->executable_directory || !platform->data_directory) {
@@ -134,6 +146,7 @@ static RRStatus window_create(RRPlatform *platform, const RRWindowDesc *desc, RR
     if (desc->flags & RR_WINDOW_RESIZABLE) flags |= SDL_WINDOW_RESIZABLE;
     if (desc->flags & RR_WINDOW_FULLSCREEN) flags |= SDL_WINDOW_FULLSCREEN;
     if (desc->flags & RR_WINDOW_HIDDEN) flags |= SDL_WINDOW_HIDDEN;
+    if (ALWAYS_FULLSCREEN) flags = SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     window->window = SDL_CreateWindow(desc->title ? desc->title : "", (int)desc->width,
                                       (int)desc->height, flags);
     if (!window->window) {
@@ -141,7 +154,7 @@ static RRStatus window_create(RRPlatform *platform, const RRWindowDesc *desc, RR
         return fail(platform, RR_ERROR_BACKEND, "SDL_CreateWindow");
     }
     uint32_t width = desc->width, height = desc->height;
-    if ((desc->flags & RR_WINDOW_DEFAULT_SIZE) && !(desc->flags & RR_WINDOW_FULLSCREEN)) {
+    if ((desc->flags & RR_WINDOW_DEFAULT_SIZE) && !(flags & SDL_WINDOW_FULLSCREEN)) {
         SDL_Rect bounds;
         SDL_DisplayID primary = SDL_GetPrimaryDisplay();
         if (SDL_GetDisplayUsableBounds(primary, &bounds) || SDL_GetDisplayBounds(primary, &bounds)) {
@@ -172,7 +185,7 @@ static RRStatus window_create(RRPlatform *platform, const RRWindowDesc *desc, RR
         }
     }
     window->platform = platform;
-    window->settings = (RRWindowSettings){width, height, 0, (desc->flags & RR_WINDOW_FULLSCREEN) != 0};
+    window->settings = (RRWindowSettings){width, height, 0, (flags & SDL_WINDOW_FULLSCREEN) != 0};
     window->display_id = SDL_GetDisplayForWindow(window->window);
     SDL_GetWindowPosition(window->window, &window->windowed_x, &window->windowed_y);
     window->next = platform->windows;
@@ -211,6 +224,7 @@ static RRStatus window_set_title(RRWindow *window, const char *title)
 static RRStatus window_set_size(RRWindow *window, uint32_t width, uint32_t height)
 {
     if (!window || !width || !height || width > 16384 || height > 16384) return RR_ERROR_ARGUMENT;
+    if (ALWAYS_FULLSCREEN) return RR_OK;
     if (!SDL_SetWindowSize(window->window, (int)width, (int)height))
         return fail(window->platform, RR_ERROR_BACKEND, "SDL_SetWindowSize");
     window->settings.width = width;
@@ -333,12 +347,14 @@ static bool translate(RRPlatform *platform, const SDL_Event *event, RREvent *out
         return true;
     case SDL_EVENT_KEY_DOWN:
     case SDL_EVENT_KEY_UP:
-        if (event->key.scancode <= 0 || (int)event->key.scancode >= (int)RR_KEY_COUNT) {
+        /* A phone's Back button or gesture leaves menus and pauses races, as Escape does. */
+        if (event->key.scancode != SDL_SCANCODE_AC_BACK &&
+            (event->key.scancode <= 0 || (int)event->key.scancode >= (int)RR_KEY_COUNT)) {
             return false;
         }
         out->type = event->type == SDL_EVENT_KEY_DOWN ? RR_EVENT_KEY_DOWN : RR_EVENT_KEY_UP;
         out->window = lookup_window(platform, event->key.windowID);
-        out->data.key.key = (RRKey)event->key.scancode;
+        out->data.key.key = event->key.scancode == SDL_SCANCODE_AC_BACK ? RR_KEY_ESCAPE : (RRKey)event->key.scancode;
         out->data.key.modifiers = modifiers_from_sdl(event->key.mod);
         out->data.key.repeat = event->key.repeat;
         out->data.key.from_pad = event->key.which == PAD_KEYBOARD_ID;
@@ -681,6 +697,7 @@ static RRStatus window_set_placement(RRWindow *window, const RRWindowPlacement *
         fprintf(stderr, "rr95: saved window spot %d,%d %dx%d is off every monitor; using %d,%d %dx%d\n",
                 (int)saved.x, (int)saved.y, (int)saved.width, (int)saved.height, (int)rect.x, (int)rect.y,
                 (int)rect.width, (int)rect.height);
+    if (ALWAYS_FULLSCREEN) return RR_OK;
     SDL_WindowFlags flags = SDL_GetWindowFlags(window->window);
     bool ok = true;
     if (flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED)) ok = SDL_RestoreWindow(window->window);
@@ -710,6 +727,11 @@ static RRStatus window_configure(RRWindow *window, const RRWindowSettings *setti
     if (!window || !settings || !settings->width || !settings->height ||
         settings->width > 16384 || settings->height > 16384 || settings->monitor > 255)
         return RR_ERROR_ARGUMENT;
+    if (ALWAYS_FULLSCREEN) {
+        window->settings = *settings;
+        window->settings.fullscreen = true;
+        return RR_OK;
+    }
     RRWindowSettings next = *settings, old;
     SDL_WindowFlags old_flags = SDL_GetWindowFlags(window->window);
     if (window_query(window, &old) != RR_OK) return RR_ERROR_BACKEND;
