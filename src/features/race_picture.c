@@ -13,7 +13,7 @@ enum { FIRST_CHOICE = RR_RACE_PICTURE_SMOOTH }; /* Phone screens rarely fit a wh
 #else
 enum { FIRST_CHOICE = RR_RACE_PICTURE_CRISP };
 #endif
-static RRRacePicture choice = FIRST_CHOICE;
+static RRRacePicture choice = (RRRacePicture)FIRST_CHOICE;
 
 const char *rr95_race_picture_word(RRRacePicture value)
 {
@@ -28,7 +28,7 @@ static RRStatus put(RRSettingsKey *key, RRRacePicture value)
 bool rr95_race_picture_startup(RRSettings *settings)
 {
     store = settings;
-    choice = FIRST_CHOICE;
+    choice = (RRRacePicture)FIRST_CHOICE;
     if (!settings) return false;
     RRSettingsKey *key = NULL;
     RRStatus status = rr_settings_open_key(settings, RR_SCHEMA_KEY, true, &key);
