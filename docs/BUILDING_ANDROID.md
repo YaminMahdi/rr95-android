@@ -87,16 +87,16 @@ Without `assets/data`, the APK carries no game files and opens the file screen a
 
 Without your own key, release builds are signed with your computer's debug key. On Linux and macOS it is `~/.android/debug.keystore`; on Windows it is `%USERPROFILE%\.android\debug.keystore`. The Android build tools create it, and it is not in the source folder. A `.jks` key is used only when `android/keystore.properties` points to it. Debug-key builds install and run, but each computer has a different debug key. Android only updates an app when the new APK has the same key. Use your own key for any APK you share.
 
-1. Create a key with `keytool` from the JDK. No `.jks` file comes with rr95. Keep the key outside the source folder and make a backup.
+1. Create a key with `keytool` from the JDK and put it in the project folder, for example `rr95-release.jks`. Git ignores `.jks` and `.keystore` files anywhere in the project, so never commit the key. Keep a backup outside the project too. To use a key you already have, copy it into the project folder or point `storeFile` to its path in the next step.
 
    ```bash
    keytool -genkeypair -keystore rr95-release.jks -alias rr95 -keyalg RSA -keysize 4096 -validity 10000
    ```
 
-2. Create `android/keystore.properties`. `keytool` asks for one password, so use it for both password lines. Use forward slashes in the path, on Windows too. A relative path starts at the `android` folder.
+2. Create `android/keystore.properties`. `keytool` asks for one password, so use it for both password lines. Use forward slashes in the path, on Windows too. A relative path starts at the `android` folder, so `../rr95-release.jks` is the key in the project folder.
 
    ```properties
-   storeFile=/path/to/rr95-release.jks
+   storeFile=../rr95-release.jks
    storePassword=your password
    keyAlias=rr95
    keyPassword=your password
@@ -104,7 +104,7 @@ Without your own key, release builds are signed with your computer's debug key. 
 
 3. Build the release APK again with `./build.sh --release`.
 
-Git ignores `android/keystore.properties`, and `.jks` and `.keystore` files inside `android`. Never commit any of them.
+Git ignores `android/keystore.properties`, `*.jks` and `*.keystore`. Never commit any of them. The release APK is then signed with the key you chose; devices with an APK signed by another key must uninstall rr95 before installing this one.
 
 <a id="install"></a>
 ## Install with adb
