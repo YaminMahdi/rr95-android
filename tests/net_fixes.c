@@ -32,7 +32,7 @@ void rr95_okplay_rr_post(int rider, int32_t *pose, uint32_t now, int ai)
 
 static void test_off(void)
 {
-    unsigned long shared = 5;
+    DWORD shared = 5;
     int pose[6] = {0};
     ok_fixes = -1;
     CHECK(rr95_net_step(1, 1000) == 1000);
@@ -55,7 +55,7 @@ static void test_on(void)
     CHECK(pose[1] == 7 && posts == 1 && post_ai == 1);
     rr95_net_pose(1, NULL, 1000, 1);   /* (no guess: nothing to draw) */
     CHECK(posts == 1);
-    unsigned long shared = 2;
+    DWORD shared = 2;
     rr95_net_stage_in(3, &shared);
     CHECK(shared == 2);   /* the game's shared count, untouched */
     rr95_net_stage_out(3, &shared, 990, 5, 40, 1000);
@@ -69,7 +69,7 @@ static void test_on(void)
 static void test_history(void)
 {
     ok_fixes = RR95_NET_HISTORY;
-    unsigned long shared = 0;          /* a race start */
+    DWORD shared = 0;          /* a race start */
     rr95_net_stage_in(0, &shared);     /* rider 0's first report */
     CHECK(shared == 0);
     shared = 1;                        /* (the game files it) */

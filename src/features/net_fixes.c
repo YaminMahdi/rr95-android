@@ -19,7 +19,7 @@ extern signed char g_abNetworkRacerOwner[];   /* (the game's: which PC's player 
 
 #define RIDERS 16
 
-static unsigned long stage[RIDERS], stage_left = ~0ul;
+static DWORD stage[RIDERS], stage_left = ~(DWORD)0;
 
 static int fixes(void) { return rr95_okplay_rr_fixes(); }
 
@@ -150,7 +150,7 @@ void rr95_net_pose(int rider, int *pose, unsigned long frame, int ai)
     trace_line('D', rider, frame, pose[0], pose[1], pose[2]);
 }
 
-void rr95_net_stage_in(int rider, unsigned long *shared)
+void rr95_net_stage_in(int rider, DWORD *shared)
 {
     if (!shared || rider < 0 || rider >= RIDERS) return;
     int f = fixes();
@@ -160,7 +160,7 @@ void rr95_net_stage_in(int rider, unsigned long *shared)
     *shared = stage[rider];
 }
 
-void rr95_net_stage_out(int rider, unsigned long *shared, int step, int across, int height, unsigned long frame)
+void rr95_net_stage_out(int rider, DWORD *shared, int step, int across, int height, unsigned long frame)
 {
     if (!shared || rider < 0 || rider >= RIDERS) return;
     int f = fixes();
