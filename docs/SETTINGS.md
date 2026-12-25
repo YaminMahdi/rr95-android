@@ -90,7 +90,8 @@ Windows builds use this setting only when testing the [Linux menu renderer](BUIL
 |---|---|---|---|
 | `check_dialup` | `true`, `false` | `false` | The original game's dial-up check. |
 | `lan_address` | `auto`, or an IPv4 address of this PC | `auto` | The network adapter used for LAN races. `auto` picks one for you. |
-| `enhanced_netcode` | `true`, `false` | `true` | Online Mano-à-Mano through Oldkid.net Online Play (Options > Online Play): with `okplay.dll` beside rr95.exe the connection menu lists Oldkid.net Online (internet) and Oldkid.net LAN, with smoother riders at internet delays. Without `okplay.dll`, or with `false`, the original netcode and connection menu. See [online play](ONLINE_PLAY.md). |
+| `enhanced_netcode` | `true`, `false` | `true` | Online Mano-à-Mano through Oldkid.net Online Play (Options > Online Play): with `okplay.dll` beside rr95.exe the connection menu lists Oldkid.net Online (internet) and Oldkid.net LAN, with smoother riders at internet delays. On Android it is built in. Without `okplay.dll` on other systems, or with `false`, the original netcode and connection menu. See [online play](ONLINE_PLAY.md). |
+| `online_server` | `auto`, or an `https://` address | `auto` | Android only: the okplay room server for Oldkid.net Online. `auto` is oldkid.net's. Takes effect at the next start. |
 | `chat_f1` to `chat_f8` | Text, up to 59 characters | Not set | Quick chat lines for network races, set in the game. |
 
 ## [Player]

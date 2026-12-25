@@ -1,7 +1,7 @@
 # Online play (enhanced netcode)
 
 rr95 can race Mano-à-Mano over the internet through **Oldkid.net Online Play** (okplay), with fixes that make the
-other riders move smoothly at internet delays. It is optional: without `okplay.dll`, or with it switched off, rr95's network
+other riders move smoothly at internet delays. On Windows it is optional: without `okplay.dll`, or with it switched off, rr95's network
 play is the original game's.
 
 ## Turn it on
@@ -16,6 +16,24 @@ Put `okplay.dll` (okplay v0.8.9 / okplay.dll 0.3.17 or newer, with the game API)
 That's all: **Restroom > Options > Online Play** is **Enhanced** by default. **Original** switches it off (and back
 to the game's Modem, TCP/IP and IP/X) straight away; `enhanced_netcode` under `[Multiplayer]` in `rr95.ini` is the same
 setting ([settings guide](SETTINGS.md)). Without `okplay.dll` the row shows Original and Enhanced is greyed out.
+
+## On Android
+
+Nothing to install: Oldkid.net Online and Oldkid.net LAN are part of the app, with the same netcode fixes. There is no
+`okplay.dll` for phones, so the app uses okplay's code for native games (`oknative`) instead, and that has consequences:
+
+- **Phones race phones.** The room list is separate from the PC one. Players with `okplay.dll` don't see phone races, and
+  phones don't see theirs. For a race between a phone and a PC on one network, set Online Play to **Original** on both
+  and use TCP/IP.
+- **How it connects.** The app tries the host directly first, with help from the router (UPnP) and public STUN servers
+  (Cloudflare, Google). When no direct path answers in a few seconds, as on some mobile networks, the race goes through
+  the room server's relay, which adds delay.
+- **What others see.** While you host on Oldkid.net Online, your player name and your network addresses are on the public
+  room server at oldkid.net, so that joiners can reach you. The room goes when the race starts or you leave.
+- **Stay in the game.** Android pauses apps in the background. A quick look at another app is fine; after about 20
+  seconds the others may lose you.
+- **Your own server.** `online_server` under `[Multiplayer]` in `rr95.ini` takes the address of another okplay room
+  server. All players need the same one. There is no `okplay.ini` on Android; the fixes run with their defaults.
 
 ## Race
 
@@ -36,8 +54,8 @@ name. Leave it empty or cancel to keep the game's own behaviour (the computer's 
 
 **Passwords.** When you host on an Oldkid.net row, rr95 asks for an optional password (leave it empty for an open
 game). Locked games are marked in the race list. Joining one asks for the password, and rr95 checks it with the host
-before the game joins, so a wrong password just asks again. With a controller, an on-screen keyboard
-appears under the field: A types the highlighted key, X deletes, Y switches to capitals and symbols, Start confirms
+before the game joins, so a wrong password just asks again. With a controller or on a touchscreen, an
+on-screen keyboard appears under the field. Tap its keys, or with a controller: A types the highlighted key, X deletes, Y switches to capitals and symbols, Start confirms
 and B cancels.
 
 **Messages** from okplay (room server unreachable, a newer okplay, no answer from the host) show in the game's own

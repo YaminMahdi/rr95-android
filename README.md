@@ -94,8 +94,8 @@ The APK does not include Road Rash unless you build it with your own game files 
    ./build.sh --release
    ```
 
-   On Windows, run `./build.sh` from Git Bash. The same build is available as `python scripts/build_android.py`; `./build.sh --debug` builds a debug APK. The release APK is written to `android/app/build/outputs/apk/release/app-release.apk`. [Build rr95 for Android](docs/BUILDING_ANDROID.md) covers setup, debug builds, building only `arm64-v8a`, packing game files into the APK and signing with your own key.
-2. Copy the APK to your device and open it. Allow your file manager or browser to install unknown apps if Android asks. With USB debugging on, you can install it from a computer with `adb install -r android/app/build/outputs/apk/release/app-release.apk`.
+   On Windows, run `./build.sh` from Git Bash. The same build is available as `python scripts/build_android.py`; `./build.sh --debug` builds a debug APK. The release APK is written to `android/app/build/outputs/apk/release/Road_Rash_v1.1.0-release.apk`. [Build rr95 for Android](docs/BUILDING_ANDROID.md) covers setup, debug builds, building only `arm64-v8a`, packing game files into the APK and signing with your own key.
+2. Copy the APK to your device and open it. Allow your file manager or browser to install unknown apps if Android asks. With USB debugging on, you can install it from a computer with `adb install -r android/app/build/outputs/apk/release/Road_Rash_v1.1.0-release.apk`.
 3. Open **RR95**. If the APK was built with your game files in `assets/data`, the first start copies them into private storage and opens the game without showing the file screen. Otherwise, add your game files as described below and tap **Play**. From then on, opening RR95 starts the game right away.
 4. To return to the file screen, touch and hold the RR95 icon and choose **Game files** (Android 7.1 or newer).
 
@@ -128,7 +128,7 @@ Those are only the files rr95 checks before starting, so copy the complete origi
 - A first start with bundled game files needs enough free space for the unpacked files plus some temporary headroom. The first launch takes longer while the files are copied; later starts open the game directly.
 - The optional USB folder stays at `Android/data/com.mlab.road.rash/files/RoadRash`. Android deletes it when you uninstall rr95.
 - Settings, saves and optional media live in private app storage. `rr95.ini` holds the settings; change them in the game's menus, because you cannot edit the file from a file manager. Uninstalling rr95 deletes its game files, settings and saves.
-- The app's only permissions are vibration and network access (for LAN races). It needs no storage permission because it uses Android's file picker and its own folders.
+- The app's only permissions are vibration, network access (for online and LAN races) and Wi-Fi broadcasts (to find LAN races). It needs no storage permission because it uses Android's file picker and its own folders.
 - Each game start writes `rr95.log` next to the `RoadRash` folder, at `Android/data/com.mlab.road.rash/files/rr95.log`. It replaces the previous log. Include it when reporting a problem.
 
 #### Touch controls
@@ -153,6 +153,9 @@ rr95-online races Mano-à-Mano over the internet ("Oldkid.net Online") or your L
 okplay. rr95 doesn't contain okplay: it loads `okplay.dll` from its own folder when you turn online play on, so a
 newer `okplay.dll` (server changes, netcode fixes) needs no new rr95 build. Without `okplay.dll`, rr95 plays the
 original game's network modes.
+
+These steps are for Windows. The Android app has online play built in, for races between phones: see
+[Online play on Android](docs/ONLINE_PLAY.md#on-android).
 
 **1. Build rr95-online with okplay.** Follow [Build rr95 on Windows](docs/BUILDING.md), but take the source from
 this fork ([download it](https://github.com/Patrick-Working/rr95-online/archive/refs/heads/main.zip), or
@@ -216,7 +219,7 @@ Follow what we're working on next on the **[RR95 roadmap board](https://github.c
 ## License
 
 rr95 is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPLv3).
-The bundled JPEG code retains the [Independent JPEG Group's license and notices](src/game/jpeg/README), and the bundled [dr_mp3](third_party/dr_mp3/LICENSE.txt) code retains its own notice. The Liberation fonts in `assets/rr95data/FONTS` keep their [SIL Open Font License](assets/rr95data/FONTS/LICENSE-Liberation.txt).
+The bundled JPEG code retains the [Independent JPEG Group's license and notices](src/game/jpeg/README), and the bundled [dr_mp3](third_party/dr_mp3/LICENSE.txt) code retains its own notice. The Android app also contains [ENet](third_party/enet/LICENSE) and [oknative](third_party/oknative/LICENSE) (MIT) and [okplay's Road Rash netcode fixes](third_party/okplay/LICENSE) (LGPL 2.1 or later). The Liberation fonts in `assets/rr95data/FONTS` keep their [SIL Open Font License](assets/rr95data/FONTS/LICENSE-Liberation.txt).
 
 Android builds and Linux builds with FluidSynth include `GM.sf2`. The bank carries the notice "Copyright 1996 Roland Corporation U.S."
 
