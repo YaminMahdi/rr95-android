@@ -222,6 +222,14 @@ static void race_key(WPARAM key)
     shim_window_post(g_dwMainWindow, WM_KEYUP, key, SHIM_KEY_UP_LPARAM);
 }
 
+/* A whole key press, as a controller sends it, so the on-screen controls stay up. */
+static void tap_key(RRKey key)
+{
+    if (!g_shim.inject_key || !g_shim.window) return;
+    g_shim.inject_key(g_shim.platform, g_shim.window, key, true, true);
+    g_shim.inject_key(g_shim.platform, g_shim.window, key, false, true);
+}
+
 static void close_panel(void)
 {
     if (!panel_open && !editing) return;
@@ -240,12 +248,17 @@ static void obey(RRTouchCommand command)
     case RR_TOUCH_DO_RESUME:
     case RR_TOUCH_DO_SKIP: race_key(VK_ESCAPE); break;
     case RR_TOUCH_DO_QUIT: race_key(VK_BACK); break;
-    case RR_TOUCH_DO_BACK:
-        if (g_shim.inject_key && g_shim.window) {
-            g_shim.inject_key(g_shim.platform, g_shim.window, RR_KEY_ESCAPE, true, true);
-            g_shim.inject_key(g_shim.platform, g_shim.window, RR_KEY_ESCAPE, false, true);
-        }
-        break;
+    case RR_TOUCH_DO_BACK: tap_key(RR_KEY_ESCAPE); break;
+    case RR_TOUCH_DO_OK: tap_key(RR_KEY_RETURN); break;
+    case RR_TOUCH_DO_UP:
+    case RR_TOUCH_DO_DOWN:
+    case RR_TOUCH_DO_LEFT:
+    case RR_TOUCH_DO_RIGHT: {
+        static const RRKey arrows[] = {RR_KEY_UP, RR_KEY_DOWN, RR_KEY_LEFT, RR_KEY_RIGHT};
+        tap_key(arrows[command - RR_TOUCH_DO_UP]);
+        shim_trace("touch: D-pad %d", (int)(command - RR_TOUCH_DO_UP));
+        return;
+    }
     case RR_TOUCH_DO_OPTIONS:
         /* The main menu starts a demo after a minute. Give the editor as long as it needs. */
         if (!g_dwRaceLoopActive && g_dwCurrentScreen == MENU_SCREEN_MAIN)
@@ -510,6 +523,7 @@ void rr95_touch_pump(void)
     }
     power_tilt(now);
     test_presses(now);
+    if (!panel_open) obey(rr_touch_repeat(&touch, now));
     if (touch.game.mode != before) shim_trace("touch: mode %d", (int)touch.game.mode);
     if (!screen_known) return;
     if (touch.game.mode == RR_TOUCH_MODE_OFF || touch.game.mode == RR_TOUCH_MODE_SKIP) {

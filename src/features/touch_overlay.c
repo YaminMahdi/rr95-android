@@ -67,13 +67,18 @@ static const Look looks[RR_TOUCH_CONTROLS] = {
     [RR_TOUCH_EDIT_DONE] = {-1, RR_TOUCH_TEXT_DONE, YELLOW},
     [RR_TOUCH_EDIT_RESET] = {-1, RR_TOUCH_TEXT_RESET, WHITE},
     [RR_TOUCH_EXIT] = {RR_TOUCH_ICON_EXIT, -1, WHITE},
+    [RR_TOUCH_OK] = {RR_TOUCH_ICON_OK, -1, GREEN},
+    [RR_TOUCH_PAD_UP] = {RR_TOUCH_ICON_UP, -1, WHITE},
+    [RR_TOUCH_PAD_DOWN] = {RR_TOUCH_ICON_DOWN, -1, WHITE},
+    [RR_TOUCH_PAD_LEFT] = {RR_TOUCH_ICON_LEFT, -1, WHITE},
+    [RR_TOUCH_PAD_RIGHT] = {RR_TOUCH_ICON_RIGHT, -1, WHITE},
 };
 
 static uint32_t *atlas;
 static int atlas_height;
 static Cell cells[PICTURES];
 static uint64_t atlas_generation;
-static float atlas_unit, atlas_size;
+static float atlas_unit, atlas_size, atlas_menu;
 static unsigned atlas_language;
 static bool atlas_paused, buttons_shown;
 static RRSprite sprites[RR_SPRITE_LIMIT], last_sprites[RR_SPRITE_LIMIT];
@@ -148,9 +153,11 @@ static void add_text(Sheet *sheet, Picture picture, const char *text, float heig
 static bool build_atlas(const RRTouch *touch)
 {
     bool paused = touch->game.mode == RR_TOUCH_MODE_PAUSED;
-    float unit = touch->unit, size = touch->button_unit;
+    float unit = touch->unit, size = touch->button_unit, menu = touch->places[RR_TOUCH_OK].rx;
     unsigned language = rr_display_language();
-    if (atlas && unit == atlas_unit && size == atlas_size && language == atlas_language && paused == atlas_paused) return true;
+    if (atlas && unit == atlas_unit && size == atlas_size && menu == atlas_menu && language == atlas_language &&
+        paused == atlas_paused)
+        return true;
     Sheet sheet = {calloc((size_t)ATLAS_WIDTH * ATLAS_LIMIT, 1), 0, 0, 0, 0, false};
     if (!sheet.alpha) return false;
     panel_swap(&scratch);
@@ -180,6 +187,7 @@ static bool build_atlas(const RRTouch *touch)
         bool pill = (i >= RR_TOUCH_RESUME && i <= RR_TOUCH_EDIT_RESET) || (i == RR_TOUCH_OPTIONS && paused);
         float icon = pill ? 24 * unit : place->rx * (looks[i].text >= 0 ? 1.02f : 1.15f);
         if (i == RR_TOUCH_OPTIONS && !paused) icon = place->rx * 1.15f;
+        if (i >= RR_TOUCH_PAD_UP) icon = place->rx * 0.95f;
         if (looks[i].icon >= 0) add_icon(&sheet, (Picture)(PIC_ICON + i), (RRTouchIcon)looks[i].icon, icon);
         if (looks[i].text < 0) continue;
         float height = pill ? 17 * unit : fminf(LABEL_HEIGHT * unit, place->rx * 0.34f);
@@ -208,6 +216,7 @@ static bool build_atlas(const RRTouch *touch)
     ++atlas_generation;
     atlas_unit = unit;
     atlas_size = size;
+    atlas_menu = menu;
     atlas_language = language;
     atlas_paused = paused;
     return true;
@@ -321,6 +330,12 @@ void rr95_touch_overlay_show(const RRTouch *touch, int nitro_left, uint64_t now)
         put_exact(PIC_HINT, touch->view.width / 2, touch->view.height * 0.30f, 1, tint(WHITE, 0.95f));
     }
     if (touch->places[RR_TOUCH_STICK].shown) draw_stick(touch, opacity);
+    if (touch->places[RR_TOUCH_PAD_UP].shown) {
+        /* A faint base ties the four arms into one D-pad. */
+        float across = touch->pad_reach * 2;
+        put(PIC_DISC, touch->pad_x, touch->pad_y, across, across, tint(INK, 0.28f));
+        put(PIC_RING, touch->pad_x, touch->pad_y, across, across, tint(WHITE, 0.30f));
+    }
     for (int i = RR_TOUCH_LEFT; i < RR_TOUCH_CONTROLS; ++i) {
         RRTouchControl control = (RRTouchControl)i;
         const RRTouchPlace *place = &touch->places[i];

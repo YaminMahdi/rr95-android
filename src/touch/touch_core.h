@@ -31,13 +31,18 @@ typedef enum RRTouchControl {
     RR_TOUCH_EDIT_DONE,
     RR_TOUCH_EDIT_RESET,
     RR_TOUCH_EXIT,
+    RR_TOUCH_OK,
+    RR_TOUCH_PAD_UP, /* The menu D-pad, which steps on press and repeats while held. */
+    RR_TOUCH_PAD_DOWN,
+    RR_TOUCH_PAD_LEFT,
+    RR_TOUCH_PAD_RIGHT,
     RR_TOUCH_CONTROLS,
     RR_TOUCH_NONE = RR_TOUCH_CONTROLS
 } RRTouchControl;
 
 typedef enum RRTouchMode {
     RR_TOUCH_MODE_OFF,    /* No controls; touches belong to the game. */
-    RR_TOUCH_MODE_MENU,   /* Back, options and exit beside the menu; other touches are clicks. */
+    RR_TOUCH_MODE_MENU,   /* A D-pad, OK, Back, options and exit beside the menu; other touches are clicks. */
     RR_TOUCH_MODE_SKIP,   /* Demo races and finished races: a tap anywhere moves on. */
     RR_TOUCH_MODE_RIDE,
     RR_TOUCH_MODE_WALK,   /* Running back to the bike: the stick walks. */
@@ -63,7 +68,12 @@ typedef enum RRTouchCommand {
     RR_TOUCH_DO_SKIP,
     RR_TOUCH_DO_EDIT_DONE,
     RR_TOUCH_DO_EDIT_RESET,
-    RR_TOUCH_DO_EXIT
+    RR_TOUCH_DO_EXIT,
+    RR_TOUCH_DO_OK,
+    RR_TOUCH_DO_UP,
+    RR_TOUCH_DO_DOWN,
+    RR_TOUCH_DO_LEFT,
+    RR_TOUCH_DO_RIGHT
 } RRTouchCommand;
 
 enum {
@@ -133,6 +143,10 @@ typedef struct RRTouch {
     float tilt;           /* Degrees to the right. */
     uint64_t hold_until[RR_TOUCH_CONTROLS], gas_until;
     RRTouchControl edited;
+    float pad_x, pad_y, pad_reach; /* The menu D-pad's center and the reach of its arms. */
+    RRTouchControl pad_held;       /* The direction a finger holds, or RR_TOUCH_NONE. */
+    int64_t pad_finger;
+    uint64_t pad_due;              /* When the held direction steps again. */
     unsigned ticks;       /* Presses since the last rr_touch_take_ticks, for haptics. */
     bool changed;
 } RRTouch;
@@ -150,6 +164,8 @@ RRTouchCommand rr_touch_down(RRTouch *touch, int64_t id, float x, float y, uint6
 RRTouchCommand rr_touch_move(RRTouch *touch, int64_t id, float x, float y, uint64_t now);
 RRTouchCommand rr_touch_up(RRTouch *touch, int64_t id, float x, float y, uint64_t now);
 void rr_touch_release_all(RRTouch *touch);
+/* A held D-pad direction stepping again; call it every frame. */
+RRTouchCommand rr_touch_repeat(RRTouch *touch, uint64_t now);
 
 /* Whether a touch starting here is the controls' and must not also click the game. */
 bool rr_touch_owns(const RRTouch *touch, float x, float y);

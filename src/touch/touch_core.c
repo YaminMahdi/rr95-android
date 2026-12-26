@@ -9,7 +9,9 @@ enum {
     GAS_LINGER_MS = 180,     /* The thumb leaving the gas for an attack button. */
     GAS_CARRY_MS = 450,      /* The thumb returning to the gas afterward. */
     BUTTON_LEAN_MS = 350,    /* Holding a steering button this long leans into the turn. */
-    SKIP_GUARD_MS = 1200     /* Taps meant for the race do not skip what follows it. */
+    SKIP_GUARD_MS = 1200,    /* Taps meant for the race do not skip what follows it. */
+    PAD_HOLD_MS = 340,       /* A held D-pad direction waits this long before it repeats, */
+    PAD_REPEAT_MS = 140      /* then steps this often. */
 };
 
 /* The layout is drawn for a phone screen 390 units high; tablets keep thumb-sized controls. */
@@ -17,6 +19,10 @@ static const float LAYOUT_HEIGHT = 390, LAYOUT_WIDTH = 600, TABLET_DENSITY = 1.3
 static const float STICK_DEADZONE = 0.07f, STICK_FOLLOW = 1.4f;
 static const float LEAN_ON = 1.0f, LEAN_OFF = 0.88f, WALK_ON = 0.35f;
 static const float TOUCH_SLOP = 1.22f, TILT_FULL = 26, TILT_DEADZONE = 1.5f;
+/* The menu D-pad: arms this far from its center and this big, in layout units. A press counts out
+ * to PAD_SLOP times its reach, a held thumb keeps steering out to PAD_DRAG, and its middle is dead. */
+static const float PAD_ARM = 44, PAD_ARM_RADIUS = 25, PAD_SLOP = 1.15f, PAD_DRAG = 1.9f, PAD_DEAD = 0.2f;
+static const float PAD_SHRINK_MOST = 0.72f;
 
 static float clamp(float value, float low, float high)
 {
@@ -74,7 +80,12 @@ static bool wanted(const RRTouch *touch, RRTouchControl control)
     case RR_TOUCH_DISMOUNT: return mode == RR_TOUCH_MODE_EDIT || (ride && touch->game.can_dismount);
     case RR_TOUCH_PAUSE: return racing_mode(mode);
     case RR_TOUCH_BACK:
-    case RR_TOUCH_EXIT: return mode == RR_TOUCH_MODE_MENU;
+    case RR_TOUCH_EXIT:
+    case RR_TOUCH_OK:
+    case RR_TOUCH_PAD_UP:
+    case RR_TOUCH_PAD_DOWN:
+    case RR_TOUCH_PAD_LEFT:
+    case RR_TOUCH_PAD_RIGHT: return mode == RR_TOUCH_MODE_MENU;
     case RR_TOUCH_OPTIONS: return mode == RR_TOUCH_MODE_MENU || mode == RR_TOUCH_MODE_PAUSED;
     case RR_TOUCH_RESUME:
     case RR_TOUCH_QUIT: return mode == RR_TOUCH_MODE_PAUSED;
@@ -144,6 +155,43 @@ static void home_of(const RRTouch *touch, RRTouchControl control, float *x, floa
     *radius = spot->radius * size;
 }
 
+/* Room beside the menu picture: centered in it when the controls fit, otherwise near the edge. */
+static float from_edge(float room, float reach, float margin)
+{
+    return room >= 2 * reach + margin ? fminf(room / 2, reach * 1.6f) : reach + margin / 2;
+}
+
+/* The D-pad sits under the steering thumb and OK and Back under the other, like a controller. */
+static void lay_out_pad(RRTouch *touch, float left_room, float right_room)
+{
+    const RRTouchView *view = &touch->view;
+    float size = touch->unit * (float)touch->options.size / 100;
+    float need = (2 * (PAD_ARM + PAD_ARM_RADIUS) + 12) * size, room = fminf(left_room, right_room);
+    /* Shrink a little to stay beside the picture, then overlap it rather than get too small to hit. */
+    if (room < need) size *= fmaxf(room / need, PAD_SHRINK_MOST);
+    float reach = (PAD_ARM + PAD_ARM_RADIUS) * size, margin = 12 * size;
+    bool pad_left = !touch->options.left_handed;
+    float pad_x = pad_left ? view->inset_left + from_edge(left_room, reach, margin)
+                           : view->width - view->inset_right - from_edge(right_room, reach, margin);
+    float buttons_x = pad_left ? view->width - view->inset_right - from_edge(right_room, reach, margin)
+                               : view->inset_left + from_edge(left_room, reach, margin);
+    float y = view->height - view->inset_bottom - reach - 22 * size;
+    pad_x = clamp(pad_x, view->inset_left + reach, fmaxf(view->inset_left + reach, view->width - view->inset_right - reach));
+    y = fmaxf(y, view->inset_top + reach);
+    touch->pad_x = pad_x;
+    touch->pad_y = y;
+    touch->pad_reach = reach;
+    float arm = PAD_ARM * size, radius = PAD_ARM_RADIUS * size;
+    place_round(touch, RR_TOUCH_PAD_UP, pad_x, y - arm, radius);
+    place_round(touch, RR_TOUCH_PAD_DOWN, pad_x, y + arm, radius);
+    place_round(touch, RR_TOUCH_PAD_LEFT, pad_x - arm, y, radius);
+    place_round(touch, RR_TOUCH_PAD_RIGHT, pad_x + arm, y, radius);
+    /* OK is the larger button toward the outer edge, Back up and in from it. */
+    float out = pad_left ? 1.0f : -1.0f;
+    place_round(touch, RR_TOUCH_OK, buttons_x + out * 24 * size, y + 20 * size, 31 * size);
+    place_round(touch, RR_TOUCH_BACK, buttons_x - out * 28 * size, y - 32 * size, 25 * size);
+}
+
 static void lay_out(RRTouch *touch)
 {
     const RRTouchView *view = &touch->view;
@@ -170,14 +218,14 @@ static void lay_out(RRTouch *touch)
         touch->stick_x = touch->knob_x = touch->places[RR_TOUCH_STICK].x;
         touch->stick_y = touch->knob_y = touch->places[RR_TOUCH_STICK].y;
     }
-    /* Beside the menu picture when there is room, otherwise in the corners. */
+    /* Exit and the options in the top corners, beside the menu picture when there is room. */
     float r = 25 * unit, edge = 34 * unit;
     float left_room = view->picture_left - view->inset_left, right_room = view->width - view->inset_right - view->picture_right;
-    place_round(touch, RR_TOUCH_BACK, view->inset_left + (left_room > edge * 2 ? fminf(left_room / 2, edge * 1.6f) : edge),
+    place_round(touch, RR_TOUCH_EXIT, view->inset_left + (left_room > edge * 2 ? fminf(left_room / 2, edge * 1.6f) : edge),
                 view->inset_top + edge, r);
     float options_x = view->width - view->inset_right - (right_room > edge * 2 ? fminf(right_room / 2, edge * 1.6f) : edge);
     float options_y = view->inset_top + edge;
-    place_round(touch, RR_TOUCH_EXIT, options_x, view->height - view->inset_bottom - edge, r);
+    lay_out_pad(touch, fmaxf(left_room, 0), fmaxf(right_room, 0));
     float middle = view->width / 2, row = view->height * 0.80f;
     if (touch->game.mode == RR_TOUCH_MODE_PAUSED) {
         float rx = 78 * unit, ry = 25 * unit, gap = 2 * rx + 14 * unit;
@@ -201,6 +249,7 @@ void rr_touch_start(RRTouch *touch, const RRTouchOptions *options)
     else rr_touch_default_options(&touch->options);
     rr_touch_clean_options(&touch->options);
     touch->edited = RR_TOUCH_NONE;
+    touch->pad_held = RR_TOUCH_NONE;
 }
 
 void rr_touch_set_options(RRTouch *touch, const RRTouchOptions *options)
@@ -256,6 +305,7 @@ void rr_touch_release_all(RRTouch *touch)
     touch->stick_lean = 0;
     touch->steer_button = 0;
     touch->edited = RR_TOUCH_NONE;
+    touch->pad_held = RR_TOUCH_NONE;
     touch->stick_x = touch->knob_x = touch->places[RR_TOUCH_STICK].x;
     touch->stick_y = touch->knob_y = touch->places[RR_TOUCH_STICK].y;
     touch->changed = true;
@@ -263,7 +313,28 @@ void rr_touch_release_all(RRTouch *touch)
 
 static bool is_command(RRTouchControl control)
 {
-    return control >= RR_TOUCH_PAUSE && control < RR_TOUCH_CONTROLS;
+    return control >= RR_TOUCH_PAUSE && control <= RR_TOUCH_OK;
+}
+
+static bool is_pad(RRTouchControl control)
+{
+    return control >= RR_TOUCH_PAD_UP && control <= RR_TOUCH_PAD_RIGHT;
+}
+
+/* The D-pad is one disc split into four by the diagonals, so a thumb can roll between directions. */
+static RRTouchControl pad_hit(const RRTouch *touch, float x, float y, float stretch)
+{
+    if (!touch->places[RR_TOUCH_PAD_UP].shown || touch->pad_reach <= 0) return RR_TOUCH_NONE;
+    float dx = x - touch->pad_x, dy = y - touch->pad_y, span = hypotf(dx, dy);
+    if (span > touch->pad_reach * stretch || span < touch->pad_reach * PAD_DEAD) return RR_TOUCH_NONE;
+    if (fabsf(dx) > fabsf(dy)) return dx < 0 ? RR_TOUCH_PAD_LEFT : RR_TOUCH_PAD_RIGHT;
+    return dy < 0 ? RR_TOUCH_PAD_UP : RR_TOUCH_PAD_DOWN;
+}
+
+static bool on_pad(const RRTouch *touch, float x, float y)
+{
+    return touch->places[RR_TOUCH_PAD_UP].shown &&
+           hypotf(x - touch->pad_x, y - touch->pad_y) <= touch->pad_reach * PAD_SLOP;
 }
 
 static bool is_action(RRTouchControl control)
@@ -279,7 +350,7 @@ static RRTouchControl hit(const RRTouch *touch, float x, float y)
     float nearest = 1;
     for (int i = 0; i < RR_TOUCH_CONTROLS; ++i) {
         const RRTouchPlace *place = &touch->places[i];
-        if (!place->shown || i == RR_TOUCH_STICK || place->rx <= 0) continue;
+        if (!place->shown || i == RR_TOUCH_STICK || is_pad((RRTouchControl)i) || place->rx <= 0) continue;
         float slop = i < RR_TOUCH_MOVABLE ? TOUCH_SLOP : 1.1f, distance;
         float dx = fabsf(x - place->x), dy = fabsf(y - place->y);
         if (place->rx == place->ry) distance = sqrtf(dx * dx + dy * dy) / (place->rx * slop);
@@ -289,7 +360,7 @@ static RRTouchControl hit(const RRTouch *touch, float x, float y)
             best = (RRTouchControl)i;
         }
     }
-    return best;
+    return best != RR_TOUCH_NONE ? best : pad_hit(touch, x, y, PAD_SLOP);
 }
 
 static bool in_stick_zone(const RRTouch *touch, float x, float y)
@@ -303,7 +374,7 @@ bool rr_touch_owns(const RRTouch *touch, float x, float y)
 {
     switch (touch->game.mode) {
     case RR_TOUCH_MODE_OFF: return false;
-    case RR_TOUCH_MODE_MENU: return hit(touch, x, y) != RR_TOUCH_NONE;
+    case RR_TOUCH_MODE_MENU: return hit(touch, x, y) != RR_TOUCH_NONE || on_pad(touch, x, y);
     default: return true;
     }
 }
@@ -392,6 +463,37 @@ static void enter(RRTouch *touch, RRTouchFinger *finger, RRTouchControl control,
     ++touch->ticks;
 }
 
+static RRTouchCommand step_of(RRTouchControl control)
+{
+    switch (control) {
+    case RR_TOUCH_PAD_UP: return RR_TOUCH_DO_UP;
+    case RR_TOUCH_PAD_DOWN: return RR_TOUCH_DO_DOWN;
+    case RR_TOUCH_PAD_LEFT: return RR_TOUCH_DO_LEFT;
+    case RR_TOUCH_PAD_RIGHT: return RR_TOUCH_DO_RIGHT;
+    default: return RR_TOUCH_DO_NOTHING;
+    }
+}
+
+/* A D-pad direction steps the moment a thumb reaches it, then repeats while the thumb stays. */
+static RRTouchCommand pad_step(RRTouch *touch, RRTouchFinger *finger, RRTouchControl control, uint64_t now)
+{
+    if (control == finger->over) return RR_TOUCH_DO_NOTHING;
+    enter(touch, finger, control, now);
+    touch->pad_finger = finger->id;
+    touch->pad_held = control;
+    touch->pad_due = now + PAD_HOLD_MS;
+    return step_of(control);
+}
+
+RRTouchCommand rr_touch_repeat(RRTouch *touch, uint64_t now)
+{
+    if (touch->pad_held == RR_TOUCH_NONE || touch->game.mode != RR_TOUCH_MODE_MENU || now < touch->pad_due)
+        return RR_TOUCH_DO_NOTHING;
+    /* Keep the beat through a late frame, but do not catch up on a long stall. */
+    touch->pad_due = now - touch->pad_due < PAD_REPEAT_MS ? touch->pad_due + PAD_REPEAT_MS : now + PAD_REPEAT_MS;
+    return step_of(touch->pad_held);
+}
+
 RRTouchCommand rr_touch_down(RRTouch *touch, int64_t id, float x, float y, uint64_t now)
 {
     if (touch->game.mode == RR_TOUCH_MODE_OFF) return RR_TOUCH_DO_NOTHING;
@@ -421,6 +523,11 @@ RRTouchCommand rr_touch_down(RRTouch *touch, int64_t id, float x, float y, uint6
             enter(touch, finger, control, now);
         }
         return RR_TOUCH_DO_NOTHING;
+    }
+    if (is_pad(control) || (control == RR_TOUCH_NONE && on_pad(touch, x, y))) {
+        /* Any part of the D-pad, its dead middle too, makes this a D-pad thumb. */
+        finger->start = RR_TOUCH_PAD_UP;
+        return pad_step(touch, finger, control, now);
     }
     if (control == RR_TOUCH_NONE && !touch->stick_held && in_stick_zone(touch, x, y)) {
         finger->start = finger->over = RR_TOUCH_STICK;
@@ -465,6 +572,7 @@ RRTouchCommand rr_touch_move(RRTouch *touch, int64_t id, float x, float y, uint6
     }
     finger->x = x;
     finger->y = y;
+    if (is_pad(finger->start)) return pad_step(touch, finger, pad_hit(touch, x, y, PAD_DRAG), now);
     if (finger->start == RR_TOUCH_STICK) {
         hold_stick(touch, x, y);
         return RR_TOUCH_DO_NOTHING;
@@ -495,6 +603,7 @@ static RRTouchCommand command_of(RRTouchControl control)
     case RR_TOUCH_EDIT_DONE: return RR_TOUCH_DO_EDIT_DONE;
     case RR_TOUCH_EDIT_RESET: return RR_TOUCH_DO_EDIT_RESET;
     case RR_TOUCH_EXIT: return RR_TOUCH_DO_EXIT;
+    case RR_TOUCH_OK: return RR_TOUCH_DO_OK;
     default: return RR_TOUCH_DO_NOTHING;
     }
 }
@@ -513,6 +622,10 @@ RRTouchCommand rr_touch_up(RRTouch *touch, int64_t id, float x, float y, uint64_
         touch->stick_lean = 0;
         touch->stick_x = touch->knob_x = touch->places[RR_TOUCH_STICK].x;
         touch->stick_y = touch->knob_y = touch->places[RR_TOUCH_STICK].y;
+        return RR_TOUCH_DO_NOTHING;
+    }
+    if (is_pad(ended.start)) {
+        if (ended.id == touch->pad_finger) touch->pad_held = RR_TOUCH_NONE;
         return RR_TOUCH_DO_NOTHING;
     }
     if (is_command(ended.start) && touch->game.mode != RR_TOUCH_MODE_EDIT)

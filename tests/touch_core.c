@@ -232,12 +232,11 @@ static void commands(void)
     rr_touch_set_game(&touch, &(RRTouchGame){RR_TOUCH_MODE_MENU, false, false}, 1500);
     CHECK(!rr_touch_owns(&touch, 1200, 540));
     CHECK(rr_touch_owns(&touch, at(RR_TOUCH_BACK).x, at(RR_TOUCH_BACK).y));
-    CHECK(at(RR_TOUCH_BACK).x + at(RR_TOUCH_BACK).rx <= phone.picture_left);
+    CHECK(at(RR_TOUCH_EXIT).x + at(RR_TOUCH_EXIT).rx <= phone.picture_left);
     CHECK(at(RR_TOUCH_OPTIONS).x - at(RR_TOUCH_OPTIONS).rx >= phone.picture_right);
     CHECK(at(RR_TOUCH_EXIT).shown);
-    CHECK(at(RR_TOUCH_EXIT).x == at(RR_TOUCH_OPTIONS).x);
-    CHECK(at(RR_TOUCH_EXIT).y > phone.height / 2);
-    CHECK(at(RR_TOUCH_EXIT).y + at(RR_TOUCH_EXIT).ry <= phone.height - phone.inset_bottom + 0.5f);
+    CHECK(at(RR_TOUCH_EXIT).y == at(RR_TOUCH_OPTIONS).y); /* Exit is up in a corner, away from OK. */
+    CHECK(at(RR_TOUCH_EXIT).y < phone.height / 4);
     CHECK(at(RR_TOUCH_EXIT).rx == at(RR_TOUCH_EXIT).ry);
     CHECK(rr_touch_owns(&touch, at(RR_TOUCH_EXIT).x, at(RR_TOUCH_EXIT).y));
     press(1, RR_TOUCH_BACK, 1600);
@@ -252,6 +251,92 @@ static void commands(void)
     rr_touch_set_game(&touch, &(RRTouchGame){RR_TOUCH_MODE_OFF, false, false}, 4000);
     CHECK(!rr_touch_owns(&touch, 100, 100));
     CHECK(rr_touch_down(&touch, 1, 100, 1000, 4000) == RR_TOUCH_DO_NOTHING && !drive(4001).gas);
+}
+
+/* The menu D-pad steps at once, repeats while held, follows a rolling thumb and stops on release. */
+static void menu_pad(void)
+{
+    static const RRTouchView *const views[] = {&phone, &tablet, &small, &ipad, &split, &inset, &wide};
+    static const RRTouchControl menu[] = {RR_TOUCH_EXIT, RR_TOUCH_OPTIONS, RR_TOUCH_BACK, RR_TOUCH_OK, RR_TOUCH_PAD_UP,
+                                          RR_TOUCH_PAD_DOWN, RR_TOUCH_PAD_LEFT, RR_TOUCH_PAD_RIGHT};
+    for (size_t v = 0; v < sizeof views / sizeof *views; ++v) {
+        for (int size = RR_TOUCH_SIZE_MIN; size <= RR_TOUCH_SIZE_MAX; size += 10) {
+            for (int hand = 0; hand < 2; ++hand) {
+                begin(views[v], RR_TOUCH_MODE_MENU);
+                RRTouchOptions options = touch.options;
+                options.size = size;
+                options.left_handed = hand;
+                rr_touch_set_options(&touch, &options);
+                const RRTouchView *view = views[v];
+                for (size_t a = 0; a < sizeof menu / sizeof *menu; ++a) {
+                    RRTouchPlace p = at(menu[a]);
+                    CHECK(p.shown);
+                    CHECK(p.x - p.rx >= view->inset_left - 0.5f && p.x + p.rx <= view->width - view->inset_right + 0.5f);
+                    CHECK(p.y - p.ry >= view->inset_top - 0.5f && p.y + p.ry <= view->height - view->inset_bottom + 0.5f);
+                    for (size_t b = a + 1; b < sizeof menu / sizeof *menu; ++b) {
+                        RRTouchPlace q = at(menu[b]);
+                        float gap = hypotf(p.x - q.x, p.y - q.y) - p.rx - q.rx;
+                        if (gap < -0.5f) {
+                            ++failures;
+                            fprintf(stderr, "menu view %zu size %d hand %d: %d and %d overlap by %.0f\n", v, size, hand,
+                                    (int)menu[a], (int)menu[b], (double)-gap);
+                        }
+                    }
+                }
+                /* The D-pad goes under the left thumb, or the right one when left-handed. */
+                CHECK((at(RR_TOUCH_PAD_UP).x < view->width / 2) == !hand);
+                CHECK((at(RR_TOUCH_OK).x < view->width / 2) == (bool)hand);
+                CHECK(at(RR_TOUCH_OK).rx > at(RR_TOUCH_BACK).rx);
+                /* Squeezing beside the picture never takes off more than a little of the chosen size. */
+                CHECK(at(RR_TOUCH_PAD_UP).rx >= 25 * 0.72f * (float)size / 100 * touch.unit - 0.01f);
+            }
+        }
+    }
+    /* A phone has room for the D-pad and the buttons beside the menu picture. */
+    begin(&phone, RR_TOUCH_MODE_MENU);
+    CHECK(at(RR_TOUCH_PAD_RIGHT).x + at(RR_TOUCH_PAD_RIGHT).rx <= phone.picture_left + 0.5f);
+    CHECK(at(RR_TOUCH_BACK).x - at(RR_TOUCH_BACK).rx >= phone.picture_right - 0.5f);
+    CHECK(!at(RR_TOUCH_PAD_UP).shown || touch.game.mode == RR_TOUCH_MODE_MENU);
+
+    RRTouchPlace up = at(RR_TOUCH_PAD_UP), left = at(RR_TOUCH_PAD_LEFT), right = at(RR_TOUCH_PAD_RIGHT);
+    CHECK(rr_touch_owns(&touch, touch.pad_x, touch.pad_y)); /* The dead middle is still the pad's. */
+    CHECK(rr_touch_down(&touch, 1, touch.pad_x, touch.pad_y, 2000) == RR_TOUCH_DO_NOTHING);
+    CHECK(rr_touch_move(&touch, 1, up.x, up.y, 2010) == RR_TOUCH_DO_UP);
+    CHECK(rr_touch_up(&touch, 1, up.x, up.y, 2020) == RR_TOUCH_DO_NOTHING);
+    CHECK(rr_touch_repeat(&touch, 5000) == RR_TOUCH_DO_NOTHING);
+
+    CHECK(rr_touch_down(&touch, 2, up.x, up.y, 3000) == RR_TOUCH_DO_UP);
+    CHECK(rr_touch_pressed(&touch, RR_TOUCH_PAD_UP, 3001));
+    CHECK(rr_touch_repeat(&touch, 3100) == RR_TOUCH_DO_NOTHING); /* Waits before repeating. */
+    CHECK(rr_touch_repeat(&touch, 3340) == RR_TOUCH_DO_UP);
+    CHECK(rr_touch_repeat(&touch, 3400) == RR_TOUCH_DO_NOTHING);
+    CHECK(rr_touch_repeat(&touch, 3480) == RR_TOUCH_DO_UP);
+    CHECK(rr_touch_repeat(&touch, 9000) == RR_TOUCH_DO_UP); /* A stall does not burst. */
+    CHECK(rr_touch_repeat(&touch, 9001) == RR_TOUCH_DO_NOTHING);
+    /* Rolling to another arm steps that way at once and starts its own wait. */
+    CHECK(rr_touch_move(&touch, 2, right.x, right.y, 9010) == RR_TOUCH_DO_RIGHT);
+    CHECK(rr_touch_move(&touch, 2, right.x + 2, right.y + 2, 9020) == RR_TOUCH_DO_NOTHING);
+    CHECK(rr_touch_repeat(&touch, 9200) == RR_TOUCH_DO_NOTHING);
+    CHECK(rr_touch_repeat(&touch, 9350) == RR_TOUCH_DO_RIGHT);
+    /* A thumb that drifts past the arm keeps steering; one that wanders off stops. */
+    CHECK(rr_touch_move(&touch, 2, right.x + right.rx * 1.4f, right.y, 9400) == RR_TOUCH_DO_NOTHING);
+    CHECK(rr_touch_move(&touch, 2, phone.width / 2, phone.height / 2, 9410) == RR_TOUCH_DO_NOTHING);
+    CHECK(rr_touch_repeat(&touch, 12000) == RR_TOUCH_DO_NOTHING);
+    CHECK(rr_touch_move(&touch, 2, left.x, left.y, 12010) == RR_TOUCH_DO_LEFT);
+    CHECK(rr_touch_up(&touch, 2, left.x, left.y, 12020) == RR_TOUCH_DO_NOTHING);
+    CHECK(rr_touch_repeat(&touch, 15000) == RR_TOUCH_DO_NOTHING);
+
+    /* OK and Back act on release, and only where they were pressed. */
+    press(3, RR_TOUCH_OK, 16000);
+    CHECK(lift(3, RR_TOUCH_OK, 16050) == RR_TOUCH_DO_OK);
+    press(3, RR_TOUCH_OK, 16100);
+    CHECK(rr_touch_up(&touch, 3, phone.width / 2, phone.height / 2, 16150) == RR_TOUCH_DO_NOTHING);
+
+    /* Leaving the menus lets go of a held direction. */
+    CHECK(rr_touch_down(&touch, 4, up.x, up.y, 17000) == RR_TOUCH_DO_UP);
+    rr_touch_set_game(&touch, &(RRTouchGame){RR_TOUCH_MODE_RIDE, false, true}, 17100);
+    CHECK(!at(RR_TOUCH_PAD_UP).shown && !at(RR_TOUCH_OK).shown);
+    CHECK(rr_touch_repeat(&touch, 18000) == RR_TOUCH_DO_NOTHING);
 }
 
 static void editing(void)
@@ -305,6 +390,7 @@ int main(void)
     throttle();
     two_hands();
     commands();
+    menu_pad();
     editing();
     bad_options();
     if (failures) fprintf(stderr, "%d failures\n", failures);

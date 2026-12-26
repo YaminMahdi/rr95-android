@@ -23,6 +23,9 @@ typedef enum RRTouchIcon {
     RR_TOUCH_ICON_LEFT,
     RR_TOUCH_ICON_RIGHT,
     RR_TOUCH_ICON_EXIT,
+    RR_TOUCH_ICON_UP,
+    RR_TOUCH_ICON_DOWN,
+    RR_TOUCH_ICON_OK,
     RR_TOUCH_ICONS
 } RRTouchIcon;
 

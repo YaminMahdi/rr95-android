@@ -75,6 +75,22 @@ static RRStatus fake_screen(RRWindow *window, RRTouchScreen *out) { (void)window
 static float tilt;
 static RRStatus fake_tilt(RRPlatform *platform, float *out) { (void)platform; *out = tilt; return RR_OK; }
 static RRStatus fake_tilt_enable(RRPlatform *platform, bool on) { (void)platform; (void)on; return RR_OK; }
+static RRKey keys_sent[32];
+static int key_count, keys_down;
+static RRStatus fake_inject(RRPlatform *platform, RRWindow *window, RRKey key, bool down, bool from_pad)
+{
+    (void)platform;
+    CHECK(window == g_shim.window && from_pad); /* As a controller sends them, so the controls stay. */
+    if (down && key_count < 32) keys_sent[key_count++] = key;
+    keys_down += down ? 1 : -1;
+    return RR_OK;
+}
+static int sent(RRKey key)
+{
+    int count = 0;
+    for (int i = 0; i < key_count; ++i) count += keys_sent[i] == key;
+    return count;
+}
 
 static void finger(RREventType type, int id, float x, float y)
 {
@@ -325,6 +341,29 @@ static void test_menus_and_languages(void)
     CHECK(demo_timer);
     CHECK(!mouse(RR_EVENT_MOUSE_DOWN, 0.5f, 0.5f));
     CHECK(!mouse(RR_EVENT_MOUSE_UP, 0.5f, 0.5f));
+    /* The D-pad beside the picture steps through the menu like arrow keys, OK and Back like Enter and Escape. */
+    g_shim.inject_key = fake_inject;
+    key_count = 0;
+    CHECK(mouse(RR_EVENT_MOUSE_DOWN, 0.117f, 0.80f) && mouse(RR_EVENT_MOUSE_UP, 0.117f, 0.80f));
+    tap(0.117f, 0.705f);
+    CHECK(key_count == 1 && sent(RR_KEY_UP) == 1);
+    finger(RR_EVENT_TOUCH_DOWN, 8, 0.157f, 0.80f);
+    show("menu-pad");
+    for (int i = 0; i < 12; ++i) {
+        clock_ms += 50;
+        rr95_touch_pump();
+    }
+    finger(RR_EVENT_TOUCH_MOVE, 8, 0.117f, 0.90f);
+    finger(RR_EVENT_TOUCH_UP, 8, 0.117f, 0.90f);
+    clock_ms += 1000;
+    rr95_touch_pump();
+    CHECK(sent(RR_KEY_RIGHT) == 3 && sent(RR_KEY_DOWN) == 1);
+    tap(0.928f, 0.845f);
+    CHECK(sent(RR_KEY_RETURN) == 1);
+    tap(0.876f, 0.731f);
+    CHECK(sent(RR_KEY_ESCAPE) == 1);
+    CHECK(!keys_down);
+    g_shim.inject_key = NULL;
     g_dwRaceLoopActive = 1;
     for (int i = 0; i < 6; ++i) {
         rr95_display_locale_loaded(locales[i], (void *)(uintptr_t)1);
