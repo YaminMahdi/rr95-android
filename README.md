@@ -84,20 +84,41 @@ If rr95 cannot find Road Rash, use `--data-dir "/path/to/Road Rash"` in Steam's 
 
 rr95 runs on Android 7.0 (API 24) or newer on 64-bit devices: `arm64-v8a` for phones and tablets, and `x86_64` for emulators, ChromeOS and Intel tablets. It needs OpenGL ES 2.0, and the app ID is `com.mlab.road.rash`.
 
-The APK does not include Road Rash unless you build it with your own game files in `assets/data` (see [Include game files in the APK](docs/BUILDING_ANDROID.md#include-game-files-in-the-apk)). Otherwise, you need your own copy of either supported PC release.
+#### Build Android APKs
+
+Install Android Studio, Android SDK Platform 36 and Python 3.11.4 or newer. On Linux and macOS, also install CMake 3.24 or newer, Ninja and `curl`. From the repository root, run setup once and build a release APK.
+
+```bash
+python3 scripts/setup_android.py
+./build.sh --release
+```
+
+On Windows, use `python` for setup. Run `./build.sh` in Git Bash or use `python scripts/build_android.py` with the same flags in PowerShell.
+
+To bundle your own game files, put the complete `AUDIO`, `DATA`, `IMAGES` and `TEXT` folders directly under `assets/data/`. The build leaves those folders in place.
+
+| Command | Result |
+|---|---|
+| `./build.sh --release` | Builds a release APK. Includes game files if all four folders are present. |
+| `./build.sh --both` | Builds two release APKs, one with game files and one without. Requires all four folders. |
+| `./build.sh --with-data` | Builds a release APK with game files. Fails if any folder is missing. |
+| `./build.sh --without-data` | Builds a release APK without game files, even when all four folders are present. |
+| `./build.sh --debug` | Builds a debug APK using the same folder detection as `--release`. |
+
+**Paired releases** from `--both` are saved in `build/releases/`.
+
+- `Road_Rash_v1.2.0-release.apk` includes your game files.
+- `Road_Rash_v1.2.0-no-game-files.apk` asks for game files on a fresh install.
+
+**Single builds** go to `android/app/build/outputs/apk/release/` or `android/app/build/outputs/apk/debug/`. Single release builds use the same filename with or without game files, so use `--both` to keep both versions.
+
+By default, each APK supports both `arm64-v8a` and `x86_64`. Add `--abis arm64-v8a` to build for ARM64 only. See the [Android build guide](docs/BUILDING_ANDROID.md) for SDK setup, signing and testing.
 
 #### Install
 
-1. From the rr95 source folder, build the release APK. Run `python scripts/setup_android.py` once first if you have not already.
-
-   ```bash
-   ./build.sh --release
-   ```
-
-   On Windows, run `./build.sh` from Git Bash. The same build is available as `python scripts/build_android.py`; `./build.sh --debug` builds a debug APK. The release APK is written to `android/app/build/outputs/apk/release/Road_Rash_v1.2.0-release.apk`. [Build rr95 for Android](docs/BUILDING_ANDROID.md) covers setup, debug builds, building only `arm64-v8a`, packing game files into the APK and signing with your own key.
-2. Copy the APK to your device and open it. Allow your file manager or browser to install unknown apps if Android asks. With USB debugging on, you can install it from a computer with `adb install -r android/app/build/outputs/apk/release/Road_Rash_v1.2.0-release.apk`.
-3. Open **Road Rash**. If the APK was built with your game files in `assets/data`, the first start copies them into private storage and opens the game without showing the file screen. Otherwise, add your game files as described below and tap **Play**. From then on, opening Road Rash starts the game right away.
-4. To return to the file screen, touch and hold the Road Rash icon and choose **Game files** (Android 7.1 or newer).
+1. Copy the APK to your device and open it. Allow your file manager or browser to install unknown apps if Android asks. With USB debugging enabled, run `adb install -r path/to/your.apk` using the APK path printed by the build script.
+2. Open **Road Rash**. If the APK was built with your game files in `assets/data`, the first start copies them into private storage and opens the game without showing the file screen. Otherwise, add your game files as described below and tap **Play**. From then on, opening Road Rash starts the game right away.
+3. To return to the file screen, touch and hold the Road Rash icon and choose **Game files** (Android 7.1 or newer).
 
 Release builds are signed with your computer's debug key at `~/.android/debug.keystore` (`%USERPROFILE%\.android\debug.keystore` on Windows) unless you set up your own key. To sign with your own key, keep its `.jks` file in the project folder, for example `rr95-release.jks`, and point `storeFile` in `android/keystore.properties` to it as described in the [build guide](docs/BUILDING_ANDROID.md#sign-with-your-own-key). The key and properties files are ignored by Git; never commit them. Keep that key to install updates over an older build. Earlier test builds used the app ID `io.github.yaminmahdi.rr95`; the renamed app installs separately and cannot see files, settings or saves from that build.
 
