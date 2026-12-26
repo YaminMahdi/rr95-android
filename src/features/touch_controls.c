@@ -43,7 +43,8 @@ typedef struct TestPress {
 static RRSettings *store;
 static RRTouch touch;
 static uint32_t show = SHOW_AUTO;
-static bool fingers_last, panel_open, editing, click_owned, swallow_escape, tilting, screen_known, started;
+static bool outside_click;
+static bool fingers_last, panel_open, confirming_exit, editing, click_owned, swallow_escape, tilting, screen_known, started;
 static bool demo_timer_stopped;
 static RRTouchScreen screen;
 static uint64_t slow_since, tilt_at, start_ms;
@@ -147,7 +148,7 @@ void rr95_touch_shutdown(void)
         g_shim.platform_api->tilt_enable(g_shim.platform, false);
     rr95_touch_overlay_shutdown();
     memset(&screen, 0, sizeof screen);
-    fingers_last = panel_open = editing = click_owned = swallow_escape = tilting = screen_known = started = false;
+    outside_click = fingers_last = panel_open = confirming_exit = editing = click_owned = swallow_escape = tilting = screen_known = started = false;
     slow_since = tilt_at = 0;
     tilt = 0;
     demo_timer_stopped = false;
@@ -238,7 +239,8 @@ static void close_panel(void)
         SetTimer(g_dwMainWindow, MENU_SCREEN_MAIN, 60000, NULL);
     demo_timer_stopped = false;
     rr95_touch_panel_hide();
-    save();
+    if (!confirming_exit) save();
+    confirming_exit = outside_click = false;
 }
 
 static void obey(RRTouchCommand command)
@@ -259,8 +261,10 @@ static void obey(RRTouchCommand command)
         shim_trace("touch: D-pad %d", (int)(command - RR_TOUCH_DO_UP));
         return;
     }
+    case RR_TOUCH_DO_EXIT:
     case RR_TOUCH_DO_OPTIONS:
-        /* The main menu starts a demo after a minute. Give the editor as long as it needs. */
+        confirming_exit = command == RR_TOUCH_DO_EXIT;
+        /* The main menu starts a demo after a minute. Pause it while a panel is open. */
         if (!g_dwRaceLoopActive && g_dwCurrentScreen == MENU_SCREEN_MAIN)
             demo_timer_stopped = KillTimer(g_dwMainWindow, MENU_SCREEN_MAIN) != FALSE;
         panel_open = true;
@@ -276,10 +280,6 @@ static void obey(RRTouchCommand command)
         rr_touch_set_options(&touch, &options);
         break;
     }
-    case RR_TOUCH_DO_EXIT:
-        if (g_shim.platform_api->confirm_exit(g_shim.window))
-            shim_window_post(g_dwMainWindow, WM_CLOSE, 0, 0);
-        break;
     default: return;
     }
     shim_log("touch: command %d", (int)command);
@@ -294,7 +294,10 @@ static void panel_did(RRTouchPanelAction action, const RRTouchOptions *options, 
         panel_open = false;
         editing = true;
         rr95_touch_panel_hide();
-    } else if (action == RR_TOUCH_PANEL_CLOSE) close_panel();
+    } else if (action == RR_TOUCH_PANEL_CLOSE || action == RR_TOUCH_PANEL_EXIT) {
+        close_panel();
+        if (action == RR_TOUCH_PANEL_EXIT) shim_window_post(g_dwMainWindow, WM_CLOSE, 0, 0);
+    }
 }
 
 static void refresh(uint64_t now)
@@ -318,7 +321,8 @@ static void finger(const RREvent *event, uint64_t now)
         RRTouchPanelAction action = RR_TOUCH_PANEL_NONE;
         if (event->type == RR_EVENT_TOUCH_DOWN) action = rr95_touch_panel_down(id, x, y, &options, &vibration);
         else if (event->type == RR_EVENT_TOUCH_MOVE) action = rr95_touch_panel_move(id, x, y, &options);
-        else rr95_touch_panel_up(id);
+        else if (event->type == RR_EVENT_TOUCH_UP) action = rr95_touch_panel_up(id, x, y);
+        else rr95_touch_panel_release();
         panel_did(action, &options, vibration);
         return;
     }
@@ -356,6 +360,35 @@ static bool click(const RREvent *event)
 bool rr95_touch_event(const RREvent *event)
 {
     if (!started || show == SHOW_OFF) return false;
+    if (confirming_exit) {
+        switch (event->type) {
+        case RR_EVENT_MOUSE_DOWN: {
+            click_owned = true;
+            /* Wait for release so a paired Android finger event cannot hit the menu underneath. */
+            float x, y;
+            outside_click = !event->data.button.from_touch && event->data.button.button == RR_MOUSE_LEFT &&
+                            g_shim.renderer_api->window_to_output &&
+                            g_shim.renderer_api->window_to_output(g_shim.renderer, event->data.button.x,
+                                                                  event->data.button.y, &x, &y) == RR_OK &&
+                            rr95_touch_outside_exit(x, y);
+            return true;
+        }
+        case RR_EVENT_MOUSE_UP:
+            if (outside_click && event->data.button.button == RR_MOUSE_LEFT) close_panel();
+            click_owned = false;
+            return true;
+        case RR_EVENT_MOUSE_MOVE:
+        case RR_EVENT_PAD_INPUT:
+        case RR_EVENT_KEY_UP: return true;
+        case RR_EVENT_KEY_DOWN:
+            if (event->data.key.key == RR_KEY_ESCAPE) {
+                close_panel();
+                swallow_escape = true;
+            }
+            return true;
+        default: break;
+        }
+    }
     switch (event->type) {
     case RR_EVENT_TOUCH_DOWN:
     case RR_EVENT_TOUCH_MOVE:
@@ -364,6 +397,7 @@ bool rr95_touch_event(const RREvent *event)
     case RR_EVENT_MOUSE_MOVE: return event->data.motion.from_touch && click(event);
     case RR_EVENT_MOUSE_DOWN:
     case RR_EVENT_MOUSE_UP:
+        if (event->type == RR_EVENT_MOUSE_UP && click_owned) return click(event);
         return (event->data.button.from_touch || (MOUSE_TOUCHES && event->data.button.button == RR_MOUSE_LEFT)) &&
                click(event);
     case RR_EVENT_KEY_DOWN:
@@ -397,7 +431,7 @@ void rr95_touch_focus(bool focused, bool pausing)
 {
     rr_touch_release_all(&touch);
     rr95_touch_panel_release();
-    click_owned = false;
+    outside_click = click_owned = false;
 #ifdef __ANDROID__
     /* A call or the home screen should not cost the race. A second Escape would resume it. */
     if (!focused && !pausing && started && (touch.game.mode == RR_TOUCH_MODE_RIDE || touch.game.mode == RR_TOUCH_MODE_WALK) &&
@@ -539,6 +573,7 @@ void rr95_touch_pump(void)
         drawn_ms = now;
         drawn_nitro = nitro;
     }
-    if (now - drawn_ms <= 150 || !drawn_ms) rr95_touch_overlay_show(&touch, nitro, now);
-    if (panel_open) rr95_touch_panel_show(&touch.options, rr95_vibration_enabled(), &touch.view, touch.unit);
+    if (confirming_exit) rr95_touch_overlay_hide();
+    else if (now - drawn_ms <= 150 || !drawn_ms) rr95_touch_overlay_show(&touch, nitro, now);
+    if (panel_open) rr95_touch_panel_show(&touch.options, rr95_vibration_enabled(), &touch.view, touch.unit, confirming_exit);
 }

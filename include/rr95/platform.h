@@ -141,7 +141,6 @@ typedef struct RRPlatformApi {
     void (*sleep_ms)(RRPlatform *, uint32_t milliseconds);
     RRStatus (*show_error)(RRPlatform *, RRWindow *, const char *title,
                            const char *message);
-    bool (*confirm_exit)(RRWindow *);
     const char *(*executable_directory)(const RRPlatform *);
     const char *(*data_directory)(const RRPlatform *);
     /* The first connected game controller; connected is false when there is none. */

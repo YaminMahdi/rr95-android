@@ -44,14 +44,7 @@ void shim_log(const char *format, ...) { (void)format; }
 void shim_trace(const char *format, ...) { (void)format; }
 void shim_mark_display_dirty(void) { dirty = true; }
 bool shim_mci_clip_playing(void) { return video; }
-static bool exit_confirmed;
-static int exit_prompts, close_requests;
-static bool fake_confirm_exit(RRWindow *window)
-{
-    CHECK(window == g_shim.window);
-    ++exit_prompts;
-    return exit_confirmed;
-}
+static int close_requests;
 
 BOOL shim_window_post(HWND window, UINT message, WPARAM key, LPARAM data)
 {
@@ -347,10 +340,43 @@ static void test_menus_and_languages(void)
     demo_timer = true;
     show("menu");
     tap(0.10f, 0.09f);
-    CHECK(exit_prompts == 1 && close_requests == 0);
-    exit_confirmed = true;
+    show("exit");
+    CHECK(!demo_timer && !close_requests);
+    tap(0.50f, 0.40f); /* The title is inside the dialog. */
+    CHECK(!demo_timer && !close_requests);
+    tap(0.50f, 0.90f); /* Outside, over a menu item. */
+    CHECK(demo_timer && !close_requests);
     tap(0.10f, 0.09f);
-    CHECK(exit_prompts == 2 && close_requests == 1);
+    tap(0.274f, 0.297f); /* Transparent corner of the rounded panel. */
+    CHECK(demo_timer && !close_requests);
+    tap(0.10f, 0.09f);
+    RREvent outside = {.type = RR_EVENT_MOUSE_DOWN};
+    outside.data.button.button = RR_MOUSE_LEFT;
+    outside.data.button.x = WIDTH / 2;
+    outside.data.button.y = HEIGHT - 10;
+    CHECK(rr95_touch_event(&outside));
+    outside.type = RR_EVENT_MOUSE_UP;
+    CHECK(rr95_touch_event(&outside));
+    CHECK(demo_timer && !close_requests);
+    tap(0.10f, 0.09f);
+    tap(0.41f, 0.55f);
+    CHECK(demo_timer && !close_requests);
+    tap(0.10f, 0.09f);
+    finger(RR_EVENT_TOUCH_DOWN, 91, 0.59f, 0.55f);
+    finger(RR_EVENT_TOUCH_CANCEL, 91, 0.59f, 0.55f);
+    CHECK(!demo_timer && !close_requests);
+    finger(RR_EVENT_TOUCH_DOWN, 91, 0.59f, 0.55f);
+    finger(RR_EVENT_TOUCH_UP, 91, 0.41f, 0.55f);
+    CHECK(!demo_timer && !close_requests);
+    RREvent back = {.type = RR_EVENT_KEY_DOWN};
+    back.data.key.key = RR_KEY_ESCAPE;
+    CHECK(rr95_touch_event(&back));
+    back.type = RR_EVENT_KEY_UP;
+    CHECK(rr95_touch_event(&back));
+    CHECK(demo_timer && !close_requests);
+    tap(0.10f, 0.09f);
+    tap(0.59f, 0.55f);
+    CHECK(demo_timer && close_requests == 1);
     tap(0.94f, 0.09f);
     CHECK(!demo_timer);
     clock_ms += 61000;
@@ -388,7 +414,9 @@ static void test_menus_and_languages(void)
         rr95_display_locale_loaded(locales[i], (void *)(uintptr_t)1);
         for (int text = 0; text < RR_TOUCH_TEXTS; ++text) {
             const char *words = rr95_touch_text((RRTouchText)text);
-            CHECK(*words && !strchr(words, '?'));
+            /* Only the final punctuation of the exit question may be a question mark. */
+            const char *question = strchr(words, '?');
+            CHECK(*words && (text == RR_TOUCH_TEXT_EXIT_TITLE ? question && !question[1] : !question));
         }
         show("language-race");
         g_bGamePaused = 1;
@@ -407,7 +435,6 @@ int main(int argc, char **argv)
     if (argc < 2) return 2;
     remove(argv[1]);
     RRPlatformApi platform_api = *rr_platform_sdl3();
-    platform_api.confirm_exit = fake_confirm_exit;
     platform_api.ticks_ms = fake_ticks;
     platform_api.touch_screen = fake_screen;
     platform_api.tilt_read = fake_tilt;

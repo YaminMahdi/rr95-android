@@ -389,6 +389,8 @@ enum {
     PANEL_WIDE = 460, HEAD = 40, ROW = 37, FOOT = 56, PAD = 18,
     ROW_STEERING = 0, ROW_SENSITIVITY, ROW_AUTO_GAS, ROW_SIZE, ROW_OPACITY, ROW_VIBRATION, ROW_LEFT_HANDED, ROWS,
     PANEL_TALL = HEAD + ROWS * ROW + FOOT, SLIDER_LEFT = 214, SLIDER_RIGHT = 392, SWITCH_WIDE = 52, SWITCH_TALL = 26,
+    PANEL_RADIUS = 12, EXIT_WIDE = 356, EXIT_PAD = 28, EXIT_GAP = 20, EXIT_TOP = 76, EXIT_BOTTOM = EXIT_TOP + 44,
+    EXIT_TALL = EXIT_BOTTOM + EXIT_PAD, CANCEL_RIGHT = (EXIT_WIDE - EXIT_GAP) / 2, EXIT_LEFT = CANCEL_RIGHT + EXIT_GAP,
     SEGMENTS_LEFT = 184
 };
 
@@ -400,7 +402,7 @@ static const struct { RRTouchText text; int low, high; } sliders[ROWS] = {
 static const struct { float left, right; } feet[3] = {{PAD, 190}, {200, 318}, {328, PANEL_WIDE - PAD}};
 
 static struct {
-    bool shown, dragging;
+    bool shown, dragging, confirming_exit, exit_armed;
     float left, top, unit;
     RRTouchOptions options;
     bool vibration;
@@ -437,8 +439,15 @@ static void draw_panel(void)
 {
     int width = panel_width, height = panel_height;
     memset(panel_canvas, 0, (size_t)width * height * 4);
-    panel_fill_rounded(0, 0, width, height, panel_u(12), 0xf2101014u);
-    panel_stroke_rounded(0, 0, width, height, panel_u(12), rr95_at_least_one(panel_u(1)), 0xff44444eu, 0);
+    panel_fill_rounded(0, 0, width, height, panel_u(PANEL_RADIUS), 0xf2101014u);
+    panel_stroke_rounded(0, 0, width, height, panel_u(PANEL_RADIUS), rr95_at_least_one(panel_u(1)), 0xff44444eu, 0);
+    if (panel.confirming_exit) {
+        panel_text(rr95_touch_text(RR_TOUCH_TEXT_EXIT_TITLE), panel_u(PAD), 0, width - panel_u(PAD), panel_u(EXIT_TOP),
+                   PANEL_BOLD, panel_u(22), PANEL_YELLOW, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        panel_button(EXIT_PAD, EXIT_TOP, CANCEL_RIGHT, EXIT_BOTTOM, rr95_touch_text(RR_TOUCH_TEXT_CANCEL), false);
+        panel_button(EXIT_LEFT, EXIT_TOP, EXIT_WIDE - EXIT_PAD, EXIT_BOTTOM, rr95_touch_text(RR_TOUCH_TEXT_EXIT), true);
+        return;
+    }
     panel_text(rr95_touch_text(RR_TOUCH_TEXT_TITLE), panel_u(PAD), 0, width - panel_u(PAD), panel_u(HEAD), PANEL_BOLD,
                panel_u(20), PANEL_YELLOW, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     static const RRTouchText names[ROWS] = {RR_TOUCH_TEXT_STEERING, RR_TOUCH_TEXT_SENSITIVITY, RR_TOUCH_TEXT_AUTO_GAS,
@@ -481,16 +490,20 @@ static void draw_panel(void)
         panel_button(feet[i].left, PANEL_TALL - 46, feet[i].right, PANEL_TALL - 12, rr95_touch_text(buttons[i]), i == 2);
 }
 
-void rr95_touch_panel_show(const RRTouchOptions *options, bool vibration, const RRTouchView *view, float unit)
+void rr95_touch_panel_show(const RRTouchOptions *options, bool vibration, const RRTouchView *view, float unit,
+                           bool confirming_exit)
 {
     if (!g_shim.renderer || !g_shim.renderer_api->sprites_set || unit <= 0) return;
     unit = fminf(unit * 1.08f, (view->height - view->inset_top - view->inset_bottom) / (PANEL_TALL + 8));
     unit = fminf(unit, (view->width - view->inset_left - view->inset_right) / (PANEL_WIDE + 8));
-    int width = (int)(PANEL_WIDE * unit), height = (int)(PANEL_TALL * unit);
+    int width = (int)((confirming_exit ? EXIT_WIDE : PANEL_WIDE) * unit);
+    int height = (int)((confirming_exit ? EXIT_TALL : PANEL_TALL) * unit);
     float left = floorf((view->width - (float)width) / 2), top = floorf((view->height - (float)height) / 2);
-    bool same = panel.shown && !memcmp(options, &panel.options, sizeof *options) && vibration == panel.vibration &&
+    bool same = panel.shown && panel.confirming_exit == confirming_exit &&
+                !memcmp(options, &panel.options, sizeof *options) && vibration == panel.vibration &&
                 unit == panel.unit && left == panel.left && top == panel.top && panel.language == rr_display_language();
     if (same || width < 64 || height < 64) return;
+    panel.confirming_exit = confirming_exit;
     panel.options = *options;
     panel.vibration = vibration;
     panel.unit = unit;
@@ -510,8 +523,13 @@ void rr95_touch_panel_show(const RRTouchOptions *options, bool vibration, const 
             panel_canvas[i] = alpha << 24 | (red > 255 ? 255 : red) << 16 | (green > 255 ? 255 : green) << 8 |
                               (blue > 255 ? 255 : blue);
         }
-        RRSprite whole = {left, top, (float)width, (float)height, 0, 0, (uint16_t)width, (uint16_t)height, 0xffffffffu};
-        RRSpriteLayer layer = {panel_canvas, (uint32_t)width, (uint32_t)height, ++panel.generation, &whole, 1};
+        RRSprite sprites[2];
+        unsigned count = 0;
+        /* Stretch a patch of the panel background behind the prompt to dim the menu. */
+        if (confirming_exit)
+            sprites[count++] = (RRSprite){0, 0, view->width, view->height, panel_u(14), panel_u(6), 2, 2, 0x88ffffffu};
+        sprites[count++] = (RRSprite){left, top, (float)width, (float)height, 0, 0, (uint16_t)width, (uint16_t)height, 0xffffffffu};
+        RRSpriteLayer layer = {panel_canvas, (uint32_t)width, (uint32_t)height, ++panel.generation, sprites, count};
         panel.shown = g_shim.renderer_api->sprites_set(g_shim.renderer, PANEL_LAYER, &layer) == RR_OK;
     }
     panel_swap(&panel_picture);
@@ -521,14 +539,14 @@ void rr95_touch_panel_show(const RRTouchOptions *options, bool vibration, const 
 void rr95_touch_panel_hide(void)
 {
     if (!panel.shown) return;
-    panel.shown = panel.dragging = false;
+    panel.shown = panel.dragging = panel.exit_armed = false;
     if (g_shim.renderer && g_shim.renderer_api->sprites_set) g_shim.renderer_api->sprites_set(g_shim.renderer, PANEL_LAYER, NULL);
     shim_mark_display_dirty();
 }
 
 void rr95_touch_panel_release(void)
 {
-    panel.dragging = false;
+    panel.dragging = panel.exit_armed = false;
 }
 
 static RRTouchPanelAction slide(float x, RRTouchOptions *options)
@@ -542,10 +560,34 @@ static RRTouchPanelAction slide(float x, RRTouchOptions *options)
     return RR_TOUCH_PANEL_CHANGED;
 }
 
+bool rr95_touch_outside_exit(float x, float y)
+{
+    if (!panel.shown || !panel.confirming_exit) return false;
+    return !panel_rounded_coverage((int)floorf(x - panel.left), (int)floorf(y - panel.top), 0, 0,
+                                   (int)(EXIT_WIDE * panel.unit), (int)(EXIT_TALL * panel.unit),
+                                   (int)lroundf(PANEL_RADIUS * panel.unit));
+}
+
+static bool on_exit_button(float px, float py)
+{
+    return px >= EXIT_LEFT && px <= EXIT_WIDE - EXIT_PAD && py >= EXIT_TOP && py <= EXIT_BOTTOM;
+}
+
 RRTouchPanelAction rr95_touch_panel_down(int64_t id, float x, float y, RRTouchOptions *options, bool *vibration)
 {
     if (!panel.shown || panel.dragging) return RR_TOUCH_PANEL_NONE;
     float px = (x - panel.left) / panel.unit, py = (y - panel.top) / panel.unit;
+    if (panel.confirming_exit) {
+        if (rr95_touch_outside_exit(x, y)) return RR_TOUCH_PANEL_CLOSE;
+        if (panel.exit_armed) return RR_TOUCH_PANEL_NONE;
+        if (px >= EXIT_PAD && px <= CANCEL_RIGHT && py >= EXIT_TOP && py <= EXIT_BOTTOM)
+            return RR_TOUCH_PANEL_CLOSE;
+        if (on_exit_button(px, py)) {
+            panel.finger = id;
+            panel.exit_armed = true;
+        }
+        return RR_TOUCH_PANEL_NONE;
+    }
     if (px < -12 || py < -12 || px > PANEL_WIDE + 12 || py > PANEL_TALL + 12) return RR_TOUCH_PANEL_CLOSE;
     if (py >= HEAD + ROWS * ROW) {
         for (int i = 0; i < 3; ++i) {
@@ -587,9 +629,12 @@ RRTouchPanelAction rr95_touch_panel_move(int64_t id, float x, float y, RRTouchOp
     return panel.dragging && id == panel.finger ? slide(x, options) : RR_TOUCH_PANEL_NONE;
 }
 
-void rr95_touch_panel_up(int64_t id)
+RRTouchPanelAction rr95_touch_panel_up(int64_t id, float x, float y)
 {
-    if (id == panel.finger) panel.dragging = false;
+    if (id != panel.finger) return RR_TOUCH_PANEL_NONE;
+    bool exit = panel.exit_armed && on_exit_button((x - panel.left) / panel.unit, (y - panel.top) / panel.unit);
+    rr95_touch_panel_release();
+    return exit ? RR_TOUCH_PANEL_EXIT : RR_TOUCH_PANEL_NONE;
 }
 
 void rr95_touch_overlay_shutdown(void)
