@@ -17,7 +17,7 @@ You can build the APK on Windows, Linux or macOS.
 
    On Windows, run this from Git Bash. The script runs `scripts/build_android.py` with `python3` or `python`; you can also run the Python script directly. On Linux and macOS, use `python3` if `python` is not available.
 
-The script prints the path of each APK when it finishes. The release APK is `android/app/build/outputs/apk/release/Road_Rash_v1.1.0-release.apk`. [Install it](#install); to [include your game files in the APK](#include-game-files-in-the-apk), add them before building. Otherwise the app asks for them on first start.
+The script prints the path of each APK when it finishes. The release APK is `android/app/build/outputs/apk/release/Road_Rash_v1.2.0-release.apk`. [Install it](#install); to [include your game files in the APK](#include-game-files-in-the-apk), add them before building. Otherwise the app asks for them on first start.
 
 The first build takes longer because Gradle downloads its own files. If NDK 28.2.13676358 is missing, Gradle downloads it into your Android SDK. You must have accepted the SDK licenses.
 
@@ -54,7 +54,7 @@ A release build is the default. For a debug build, use:
 ./build.sh --debug
 ```
 
-The same builds are available as Gradle tasks with `python scripts/build_android.py assembleRelease` and `python scripts/build_android.py assembleDebug`. The debug APK is `android/app/build/outputs/apk/debug/Road_Rash_v1.1.0-debug.apk`. The native code is optimized in both builds. Only the debug build accepts [test arguments](#test-arguments). To build both, use `python scripts/build_android.py assembleDebug assembleRelease`.
+The same builds are available as Gradle tasks with `python scripts/build_android.py assembleRelease` and `python scripts/build_android.py assembleDebug`. The debug APK is `android/app/build/outputs/apk/debug/Road_Rash_v1.2.0-debug.apk`. The native code is optimized in both builds. Only the debug build accepts [test arguments](#test-arguments). To build both, use `python scripts/build_android.py assembleDebug assembleRelease`.
 
 The scripts pass other options to Gradle, such as `--stacktrace`. Use `--jobs 2` to limit how many Gradle workers run at once.
 
@@ -81,7 +81,12 @@ assets/data/TEXT
 
 When all four folders are present, the build packs them into `roadrash.zip` inside the APK. On the first start after installing, rr95 copies them into private app storage and opens the game without asking for files. The first start needs enough free space for the unpacked files. Later starts open the game directly. Use the complete original folders; a partial copy stops at the first missing required file.
 
-Without `assets/data`, the APK carries no game files and opens the file screen as usual. `assets/data` is ignored by Git, so the files are not committed. Remove the folder and rebuild to make an APK without the game. The APK is larger when the game files are included.
+Without `assets/data`, the APK carries no game files and opens the file screen as usual. `assets/data` is ignored by Git, so the files are not committed. Use `./build.sh --without-data` to omit the files while keeping the folder in place. Use `./build.sh --with-data` to require all four folders.
+
+Run `./build.sh --both` to create both releases in `build/releases/`. The script leaves `assets/data` untouched.
+
+- `Road_Rash_v1.2.0-release.apk` includes the game files.
+- `Road_Rash_v1.2.0-no-game-files.apk` asks for game files on a fresh install.
 
 ## Sign with your own key
 
@@ -112,7 +117,7 @@ Git ignores `android/keystore.properties`, `*.jks` and `*.keystore`. Never commi
 `adb` is in the SDK's `platform-tools` folder. Turn on USB debugging on the device, connect it and run:
 
 ```bash
-adb install -r android/app/build/outputs/apk/release/Road_Rash_v1.1.0-release.apk
+adb install -r android/app/build/outputs/apk/release/Road_Rash_v1.2.0-release.apk
 ```
 
 Debug and release builds are the same app to Android, so one replaces the other. If the signing keys differ, the install fails until you uninstall rr95. Uninstalling also deletes the game files, settings and saves on the device.

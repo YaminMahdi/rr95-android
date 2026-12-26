@@ -277,7 +277,8 @@ static void obey(RRTouchCommand command)
         break;
     }
     case RR_TOUCH_DO_EXIT:
-        shim_window_post(g_dwMainWindow, WM_CLOSE, 0, 0);
+        if (g_shim.platform_api->confirm_exit(g_shim.window))
+            shim_window_post(g_dwMainWindow, WM_CLOSE, 0, 0);
         break;
     default: return;
     }

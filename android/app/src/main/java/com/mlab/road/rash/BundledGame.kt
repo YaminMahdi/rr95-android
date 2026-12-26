@@ -9,7 +9,7 @@ object BundledGame {
     private const val ASSET = "roadrash.zip"
     private val ROOTS = setOf("AUDIO", "DATA", "IMAGES", "TEXT")
 
-    /** True when this APK carries the game files. An APK built without assets/data has an empty archive. */
+    /** True when this APK carries the game files. */
     fun available(context: Context): Boolean = runCatching {
         context.assets.open(ASSET).use { zip -> hasGame(zip) }
     }.getOrDefault(false)

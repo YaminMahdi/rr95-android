@@ -26,8 +26,8 @@ android {
         applicationId = "com.mlab.road.rash"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         ndk {
             // Every current phone is arm64. x86_64 is for the emulator, ChromeOS and Intel tablets.
             abiFilters += providers.gradleProperty("rr95.abis").orElse("arm64-v8a,x86_64").get().split(',')
@@ -117,7 +117,7 @@ val packPortFiles = tasks.register<PackPortFiles>("packPortFiles") {
 
 /**
  * Game files put in assets/data for a local build, packed so that the app can copy them on first
- * start and skip the file screen. Without that folder the archive is empty and the app asks for files.
+ * start and skip the file screen. Without the archive the app asks for files.
  */
 abstract class PackBundledGame : Zip() {
     @get:OutputDirectory
@@ -125,7 +125,12 @@ abstract class PackBundledGame : Zip() {
 }
 
 val bundledGame = repository.resolve("assets/data")
-val bundlesGame = listOf("AUDIO", "DATA", "IMAGES", "TEXT").all { File(bundledGame, it).isDirectory }
+val gameAvailable = listOf("AUDIO", "DATA", "IMAGES", "TEXT").all { File(bundledGame, it).isDirectory }
+
+val bundlesGame = providers.gradleProperty("rr95.bundleGame").orNull?.toBooleanStrict() ?: gameAvailable
+if (bundlesGame && !gameAvailable) {
+    throw GradleException("Expected AUDIO, DATA, IMAGES and TEXT under assets/data")
+}
 
 val packBundledGame = tasks.register<PackBundledGame>("packBundledGame") {
     assets.set(layout.buildDirectory.dir("generated/gameFiles"))
@@ -133,18 +138,16 @@ val packBundledGame = tasks.register<PackBundledGame>("packBundledGame") {
     archiveFileName.set("roadrash.zip")
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
-    if (bundlesGame) {
-        from(bundledGame) {
-            include("AUDIO/**", "DATA/**", "IMAGES/**", "TEXT/**")
-        }
+    from(bundledGame) {
+        include("AUDIO/**", "DATA/**", "IMAGES/**", "TEXT/**")
     }
 }
 
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(packPortFiles, PackPortFiles::assets)
-        variant.sources.assets?.addGeneratedSourceDirectory(packBundledGame, PackBundledGame::assets)
-        // Road_Rash_v1.1.0-release.apk
+        if (bundlesGame) variant.sources.assets?.addGeneratedSourceDirectory(packBundledGame, PackBundledGame::assets)
+        // Road_Rash_v1.2.0-release.apk
         variant.outputs.forEach {
             val output = it as com.android.build.api.variant.impl.VariantOutputImpl
             val projectName = rootProject.name.replace(" ", "_")

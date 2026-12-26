@@ -44,8 +44,22 @@ void shim_log(const char *format, ...) { (void)format; }
 void shim_trace(const char *format, ...) { (void)format; }
 void shim_mark_display_dirty(void) { dirty = true; }
 bool shim_mci_clip_playing(void) { return video; }
+static bool exit_confirmed;
+static int exit_prompts, close_requests;
+static bool fake_confirm_exit(RRWindow *window)
+{
+    CHECK(window == g_shim.window);
+    ++exit_prompts;
+    return exit_confirmed;
+}
+
 BOOL shim_window_post(HWND window, UINT message, WPARAM key, LPARAM data)
 {
+    if (message == WM_CLOSE) {
+        CHECK(window == g_dwMainWindow && !key && !data);
+        ++close_requests;
+        return TRUE;
+    }
     CHECK(window == g_dwMainWindow && message == WM_KEYUP && data);
     posted_key = (int)key;
     return TRUE;
@@ -332,6 +346,11 @@ static void test_menus_and_languages(void)
     g_dwCurrentScreen = MENU_SCREEN_MAIN;
     demo_timer = true;
     show("menu");
+    tap(0.10f, 0.09f);
+    CHECK(exit_prompts == 1 && close_requests == 0);
+    exit_confirmed = true;
+    tap(0.10f, 0.09f);
+    CHECK(exit_prompts == 2 && close_requests == 1);
     tap(0.94f, 0.09f);
     CHECK(!demo_timer);
     clock_ms += 61000;
@@ -388,6 +407,7 @@ int main(int argc, char **argv)
     if (argc < 2) return 2;
     remove(argv[1]);
     RRPlatformApi platform_api = *rr_platform_sdl3();
+    platform_api.confirm_exit = fake_confirm_exit;
     platform_api.ticks_ms = fake_ticks;
     platform_api.touch_screen = fake_screen;
     platform_api.tilt_read = fake_tilt;

@@ -94,8 +94,8 @@ The APK does not include Road Rash unless you build it with your own game files 
    ./build.sh --release
    ```
 
-   On Windows, run `./build.sh` from Git Bash. The same build is available as `python scripts/build_android.py`; `./build.sh --debug` builds a debug APK. The release APK is written to `android/app/build/outputs/apk/release/Road_Rash_v1.1.0-release.apk`. [Build rr95 for Android](docs/BUILDING_ANDROID.md) covers setup, debug builds, building only `arm64-v8a`, packing game files into the APK and signing with your own key.
-2. Copy the APK to your device and open it. Allow your file manager or browser to install unknown apps if Android asks. With USB debugging on, you can install it from a computer with `adb install -r android/app/build/outputs/apk/release/Road_Rash_v1.1.0-release.apk`.
+   On Windows, run `./build.sh` from Git Bash. The same build is available as `python scripts/build_android.py`; `./build.sh --debug` builds a debug APK. The release APK is written to `android/app/build/outputs/apk/release/Road_Rash_v1.2.0-release.apk`. [Build rr95 for Android](docs/BUILDING_ANDROID.md) covers setup, debug builds, building only `arm64-v8a`, packing game files into the APK and signing with your own key.
+2. Copy the APK to your device and open it. Allow your file manager or browser to install unknown apps if Android asks. With USB debugging on, you can install it from a computer with `adb install -r android/app/build/outputs/apk/release/Road_Rash_v1.2.0-release.apk`.
 3. Open **Road Rash**. If the APK was built with your game files in `assets/data`, the first start copies them into private storage and opens the game without showing the file screen. Otherwise, add your game files as described below and tap **Play**. From then on, opening Road Rash starts the game right away.
 4. To return to the file screen, touch and hold the Road Rash icon and choose **Game files** (Android 7.1 or newer).
 
@@ -135,7 +135,7 @@ Those are only the files rr95 checks before starting, so copy the complete origi
 
 - **Steering:** with the default stick, put your thumb on the left side of the screen and a stick appears under it. Push it to the outer ring to lean. If you fall off, the stick walks you back to your bike. Two on-screen arrows and tilt steering are also available.
 - **Buttons:** gas, brake, punch, kick, backhand, nitro and taunt are on the right. You can slide from gas to an attack and keep the throttle open. **Get Off** appears when you stop. Pause is in the top corner.
-- **Menus:** a D-pad sits beside the menu on the left, with **OK** and **Back** on the right, so you can move through the menus like on a controller. Hold a direction to keep stepping, or slide your thumb around the D-pad to change direction. You can still tap menu items directly. The exit button is in the top left corner. The left-handed layout swaps the two sides.
+- **Menus:** a D-pad sits beside the menu on the left, with **OK** and **Back** on the right, so you can move through the menus like on a controller. Hold a direction to keep stepping, or slide your thumb around the D-pad to change direction. You can still tap menu items directly. The top-left **Exit** button asks for confirmation. Choose **Cancel** to keep playing. The left-handed layout swaps the two sides.
 - **Options:** pause a race and tap **Controls**, or tap the round button at the top right of a menu. Choose the stick, two buttons or tilt for steering, and set the steering sensitivity. You can also turn on automatic gas or the left-handed layout, change the size and opacity, turn off vibration, and drag each button to a new place with **Move Buttons**.
 
 Controllers and keyboards still work. By default, the touch controls hide while you use one and come back when you touch the screen.

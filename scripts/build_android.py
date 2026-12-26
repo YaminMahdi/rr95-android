@@ -5,8 +5,10 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / ".tools"
@@ -51,9 +53,15 @@ def main():
     build = parser.add_mutually_exclusive_group()
     build.add_argument("--release", action="store_true", help="build the release APK (the default)")
     build.add_argument("--debug", action="store_true", help="build the debug APK")
+    data = parser.add_mutually_exclusive_group()
+    data.add_argument("--both", action="store_true", help="build releases with and without assets/data into build/releases")
+    data.add_argument("--without-data", dest="bundle", action="store_const", const=False, help="omit assets/data even if present")
+    data.add_argument("--with-data", dest="bundle", action="store_const", const=True, help="require and include assets/data")
     parser.add_argument("--abis", help="comma-separated ABIs, such as arm64-v8a or x86_64")
     parser.add_argument("--jobs", type=int, help="most Gradle workers to use at once")
     options, gradle_options = parser.parse_known_args()
+    if options.both and (options.debug or options.tasks):
+        parser.error("--both builds release APKs only")
     if options.tasks and (options.release or options.debug):
         parser.error("give Gradle tasks or --release/--debug, not both")
     if not options.tasks:
@@ -87,9 +95,38 @@ def main():
         command.append(f"-Prr95.abis={options.abis}")
     if options.jobs:
         command.append(f"--max-workers={options.jobs}")
-    result = subprocess.run(command + gradle_options, cwd=PROJECT, env=environment)
-    if result.returncode:
-        raise SystemExit(result.returncode)
+    # Preserve a locally configured native aapt2 when using the isolated Gradle home.
+    properties = Path.home() / ".gradle" / "gradle.properties"
+    override = "android.aapt2FromMavenOverride="
+    if properties.is_file() and not any(arg.startswith("-P" + override) for arg in gradle_options):
+        for line in properties.read_text(encoding="utf-8").splitlines():
+            if line.startswith(override):
+                command.append("-P" + line.strip())
+
+    def assemble(bundle):
+        flags = [] if bundle is None else [f"-Prr95.bundleGame={str(bundle).lower()}"]
+        result = subprocess.run(command + gradle_options + flags, cwd=PROJECT, env=environment)
+        if result.returncode:
+            raise SystemExit(result.returncode)
+
+    if options.both:
+        release = PROJECT / "app" / "build" / "outputs" / "apk" / "release"
+        destination = ROOT / "build" / "releases"
+        destination.mkdir(parents=True, exist_ok=True)
+        for bundle in (False, True):
+            assemble(bundle)
+            metadata = json.loads((release / "output-metadata.json").read_text(encoding="utf-8"))
+            package = release / metadata["elements"][0]["outputFile"]
+            with ZipFile(package) as apk:
+                if ("assets/roadrash.zip" in apk.namelist()) != bundle:
+                    raise SystemExit(f"Unexpected game files in release output: {package}")
+            name = package.name if bundle else package.name.removesuffix("-release.apk") + "-no-game-files.apk"
+            output = destination / name
+            shutil.copy2(package, output)
+            print(f"{output} ({output.stat().st_size / 1e6:.1f} MB)", flush=True)
+        return
+
+    assemble(options.bundle)
     for package in sorted((PROJECT / "app" / "build" / "outputs" / "apk").rglob("*.apk")):
         print(f"{package} ({package.stat().st_size / 1e6:.1f} MB)")
 

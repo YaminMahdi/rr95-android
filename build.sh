@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build rr95 for Android. Run scripts/setup_android.py once first.
-# Without arguments this builds the release APK; use --debug for a test APK.
+# Without arguments this builds the release APK; use --both for releases with and without assets/data.
 set -euo pipefail
 cd "$(dirname "$0")"
 if command -v python3 >/dev/null 2>&1 && python3 -c '' >/dev/null 2>&1; then

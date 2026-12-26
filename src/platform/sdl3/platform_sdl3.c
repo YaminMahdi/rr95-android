@@ -587,6 +587,20 @@ static RRStatus show_error(RRPlatform *platform, RRWindow *window, const char *t
     return RR_OK;
 }
 
+static bool confirm_exit(RRWindow *window)
+{
+    const SDL_MessageBoxButtonData buttons[] = {
+        {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Cancel"},
+        {0, 1, "Exit"}
+    };
+    const SDL_MessageBoxData dialog = {
+        SDL_MESSAGEBOX_INFORMATION, window ? window->window : NULL,
+        "Exit Road Rash?", "Are you sure you want to quit the game?", 2, buttons, NULL
+    };
+    int choice = -1;
+    return SDL_ShowMessageBox(&dialog, &choice) && choice == 1;
+}
+
 static const char *executable_directory(const RRPlatform *platform)
 {
     return platform ? platform->executable_directory : "";
@@ -1006,7 +1020,7 @@ static const RRPlatformApi api = {
     platform_initialize, platform_shutdown, platform_last_error, window_create, window_destroy,
     window_set_title, window_set_size, window_set_fullscreen, cursor_set_visible, poll_event,
     wait_event, keyboard_state, ticks_ms, performance_counter, performance_frequency, sleep_ms,
-    show_error, executable_directory, data_directory, pad_state,
+    show_error, confirm_exit, executable_directory, data_directory, pad_state,
     display_count, display_info, window_configure, window_query,
     window_is_maximized, window_set_maximized, window_get_placement, window_set_placement, window_show,
     image_load_rgba, image_free, true, pad_rumble, touch_screen, tilt_enable, tilt_read,
